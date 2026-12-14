@@ -28,26 +28,50 @@ function stop(reset = true) {
   timer = null;
   if (reset) replaying.value = false;
 }
-onBeforeUnmount(() => stop());
+onBeforeUnmount(() => {
+  stop();
+  resized?.disconnect();
+});
 const visible = computed(() => (replaying.value ? props.events.slice(0, shown.value) : props.events));
 // Follow the newest event, live and in replay, unless someone scrolled back
 // to read an earlier one.
 const scroller = ref<HTMLElement | null>(null);
 let pinned = true;
+// Which sides of the strip hide events: those edges fade out.
+const edges = reactive({ start: false, end: false });
+const edgesOf = (el: HTMLElement) => {
+  edges.start = el.scrollLeft > 4;
+  edges.end = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+};
 const onScroll = () => {
   const el = scroller.value;
-  if (el) pinned = el.scrollLeft + el.clientWidth >= el.scrollWidth - 40;
+  if (!el) return;
+  pinned = el.scrollLeft + el.clientWidth >= el.scrollWidth - 40;
+  edgesOf(el);
+};
+const follow = () => {
+  const el = scroller.value;
+  if (!el) return;
+  if (pinned) el.scrollTo({ left: el.scrollWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  edgesOf(el);
 };
 watch(
   () => visible.value.length,
   async () => {
     await nextTick();
-    const el = scroller.value;
-    if (el && pinned) el.scrollTo({ left: el.scrollWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    follow();
   },
   { immediate: true },
 );
+// A narrower window (a phone turned, a resized browser) keeps the newest event in view.
+let resized: ResizeObserver | null = null;
+watch(scroller, (el) => {
+  resized?.disconnect();
+  if (el) (resized = new ResizeObserver(follow)).observe(el);
+});
 const title = (e: HsEvent) => (props.view === 'eng' ? e.title_engineer : e.title_executive);
+// Paths wrap after a slash, not in the middle of a word.
+const parts = (e: HsEvent) => title(e).split(/(?<=\/)/);
 const elapsed = (e: HsEvent) => {
   const first = props.events[0];
   if (!first) return '';
@@ -85,8 +109,8 @@ const elapsed = (e: HsEvent) => {
       <ol class="lane-names" aria-hidden="true">
         <li v-for="lane in LANES" :key="lane.id" class="lane-name"><strong>{{ lane.name }}</strong><span>{{ lane.hint }}</span></li>
       </ol>
-      <div ref="scroller" class="swim-scroll" tabindex="0" role="region" aria-label="Swimlane of events, scrolls sideways" @scroll.passive="onScroll">
-        <div class="swim-grid" :style="{ gridTemplateColumns: `repeat(${Math.max(visible.length, 1)}, 200px)` }">
+      <div ref="scroller" class="swim-scroll" :class="{ 'fade-start': edges.start, 'fade-end': edges.end }" tabindex="0" role="region" aria-label="Swimlane of events, scrolls sideways" @scroll.passive="onScroll">
+        <div class="swim-grid" :style="{ gridTemplateColumns: `repeat(${Math.max(visible.length, 1)}, var(--chip))` }">
           <div v-for="(lane, r) in LANES" :key="lane.id" class="lane-track" :style="{ gridRow: r + 1, gridColumn: `1 / span ${Math.max(visible.length, 1)}` }" aria-hidden="true" />
           <article
             v-for="(e, i) in visible"
@@ -98,7 +122,7 @@ const elapsed = (e: HsEvent) => {
             :aria-label="`${LANES.find((l) => l.id === e.lane)?.name}: ${title(e)}`"
           >
             <div class="chip-meta"><span class="hs-num">{{ elapsed(e) }}</span><span>{{ e.actor.startsWith('v-') ? 'db user' : e.actor }}</span></div>
-            <p :class="{ 'hs-mono': view === 'eng' }">{{ title(e) }}</p>
+            <p :class="{ 'hs-mono': view === 'eng' }"><template v-for="(t, k) in parts(e)" :key="k">{{ t }}<wbr></template></p>
             <div class="chip-src">{{ e.source }}</div>
           </article>
         </div>
@@ -113,22 +137,29 @@ const elapsed = (e: HsEvent) => {
 .replay-note { margin: 0 0 12px; }
 /* Lane names sit in their own column beside the scrolling strip (a sticky
    grid item cannot leave its cell); fixed row heights keep the rows aligned. */
-.swim-body { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; --row: 124px; }
+.swim-body { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; --row: 104px; --chip: 224px; }
 .lane-names { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: var(--row); gap: 8px; }
-.swim-scroll { overflow-x: auto; padding-bottom: 6px; border-radius: 10px; }
+.swim-scroll { overflow-x: auto; padding-bottom: 6px; border-radius: 10px; --fade: 56px;
+  scrollbar-width: thin; scrollbar-color: var(--vg-border-strong) transparent; }
+/* A strip that hides events fades out on that side, so "there is more" reads
+   without a scrollbar. */
+.swim-scroll.fade-start { mask-image: linear-gradient(to right, transparent, #000 var(--fade)); }
+.swim-scroll.fade-end { mask-image: linear-gradient(to left, transparent, #000 var(--fade)); }
+.swim-scroll.fade-start.fade-end { mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); }
 .swim-scroll:focus-visible { outline: 2px solid var(--vg-focus); outline-offset: 2px; }
 .swim-grid { display: grid; grid-auto-rows: var(--row); gap: 8px 10px; align-items: stretch; }
-.lane-name { display: flex; flex-direction: column; justify-content: center; padding: 0 8px;
+.lane-name { display: flex; flex-direction: column; justify-content: center; padding: 0 10px;
   background: var(--vg-bg-elevated); border-radius: 10px; border: 1px solid var(--vg-border-subtle); }
 .lane-name strong { font-size: 14px; color: var(--vg-text-primary); }
 .lane-name span { font-size: 12px; color: var(--vg-text-muted); }
 .lane-track { border-top: 1px dashed var(--vg-border-strong); align-self: center; height: 0; }
-.chip { padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.chip { overflow: hidden; }
-/* The full text is in the chip's title and accessible name. */
-.chip p { margin: 0; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; color: var(--vg-text-primary);
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-@media (max-width: 640px) { .swim-body { grid-template-columns: 92px minmax(0, 1fr); } .lane-name span { display: none; } }
+/* Block layout, not flex: a flex item ignores the line clamp in Chromium and
+   showed half of a fourth line. The full text is in the title and the name. */
+.chip { padding: 8px 10px; min-width: 0; overflow: hidden; box-shadow: 0 1px 2px color-mix(in srgb, var(--vg-ink) 6%, transparent); }
+.chip p { margin: 4px 0; font-size: 13px; line-height: 1.35; overflow-wrap: break-word; color: var(--vg-text-primary);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.chip p.hs-mono { font-size: 12px; }
+@media (max-width: 640px) { .swim-body { grid-template-columns: 92px minmax(0, 1fr); --chip: 196px; } .lane-name span { display: none; } }
 .chip-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; }
 .chip-src { font-size: 11px; color: var(--vg-text-muted); }
 </style>

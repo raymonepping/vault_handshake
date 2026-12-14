@@ -40,12 +40,18 @@ keeps at WCAG AA (main.css lists the ratios; axe checks every page at
 2. **The swimlane**: lanes Person, Keycloak, Vault, Approvers, PostgreSQL in
    their own column; one chip per real event in log order, in a strip that
    scrolls sideways and follows the newest event unless the viewer scrolled
-   back. Each chip names its source. "Replay at human speed" re-reveals the
+   back; a side that hides events fades out. Each chip names its source and
+   shows at most three lines (paths wrap after a slash); the full text is in
+   its title and accessible name. "Replay at human speed" re-reveals the
    same events one by one and says that it is a replay.
 3. **Quorum, ghost credential, blast radius** side by side (stacked below
    1100px): seats light only from Vault's request lookup; the countdown ring is
-   Vault's request TTL; "not issued" while held (no PostgreSQL user exists
-   until the unwrap); the eight tables lit from `has_table_privilege`.
+   Vault's request TTL, and closes green with a tick once the quorum is
+   reached. The ghost credential has a life track (asked, held, issued, given
+   back) lit from the run file's timestamps, and four slots (user, group,
+   sessions, lease) that stay dashed outlines until PostgreSQL has the user:
+   "not issued" while held (no user exists until the unwrap). The eight
+   tables lit from `has_table_privilege`.
 4. **Refused handshakes**: each names the layer that said no; Engineer view
    shows the system's own words, Executive view a plain sentence.
 5. **The receipt**, full width, last: the closing moment, with every link
@@ -64,6 +70,7 @@ fills it.
 
 ## Motion
 
-Lease bar and countdown ring move with the clock (transform and
+The life track's current stop breathes while a run is in flight. Lease bar
+and countdown ring move with the clock (transform and
 stroke-dashoffset, 1 s linear); the swimlane scrolls smoothly to the newest
 chip. `prefers-reduced-motion` turns all of it into plain state changes.

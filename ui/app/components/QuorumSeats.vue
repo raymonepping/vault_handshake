@@ -16,6 +16,7 @@ let t: ReturnType<typeof setInterval> | null = null;
 onMounted(() => (t = setInterval(() => (now.value = Date.now()), 1000)));
 onBeforeUnmount(() => t && clearInterval(t));
 
+const reached = computed(() => Boolean(props.seats && ['issued', 'changed', 'done'].includes(props.seats.status)));
 const live = computed(() => props.seats && !props.seats.identity && ['held', 'approved'].includes(props.seats.status));
 const left = computed(() => {
   if (!props.seats?.expires_at) return 0;
@@ -42,10 +43,17 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, 
     </template>
     <template v-else>
       <div class="q-top">
-        <svg class="countdown" viewBox="0 0 80 80" role="img" :aria-label="live ? `${mmss(left)} left before Vault drops the request` : 'No request waiting'">
+        <svg
+          class="countdown"
+          :class="{ 'countdown--reached': reached, 'countdown--idle': !live && !reached }"
+          viewBox="0 0 80 80"
+          role="img"
+          :aria-label="live ? `${mmss(left)} left before Vault drops the request` : reached ? 'Quorum reached' : 'No request waiting'"
+        >
           <circle cx="40" cy="40" r="34" class="ring-bg" />
           <circle v-if="live" cx="40" cy="40" r="34" class="ring-fg" :stroke-dasharray="C" :stroke-dashoffset="C * (1 - left / total)" />
-          <text x="40" y="44" text-anchor="middle" class="hs-num">{{ live ? mmss(left) : '' }}</text>
+          <text v-if="live" x="40" y="45" text-anchor="middle" class="hs-num">{{ mmss(left) }}</text>
+          <path v-else-if="reached" class="tick" d="M27 41 l9 9 l18 -20" />
         </svg>
         <div>
           <p class="big hs-num">{{ count }} of {{ needed }} {{ needed === 1 ? 'approval' : 'approvals' }}</p>
@@ -84,6 +92,10 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, 
 /* not .ring: Tailwind has a ring utility of that name */
 .countdown { width: 84px; height: 84px; flex-shrink: 0; }
 .ring-bg { fill: none; stroke: var(--vg-border-subtle); stroke-width: 7; }
+/* Reached: the ring closes in the done colour with a tick; idle: dashed. */
+.countdown--reached .ring-bg { stroke: var(--hs-done); fill: color-mix(in srgb, var(--vg-hue-green) 10%, transparent); }
+.countdown--idle .ring-bg { stroke: var(--vg-border-strong); stroke-width: 2; stroke-dasharray: 4 5; }
+.tick { fill: none; stroke: var(--hs-done); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
 .ring-fg { fill: none; stroke: var(--hs-human); stroke-width: 7; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 40px 40px; transition: stroke-dashoffset 1s linear; }
 .countdown text { font-size: 15px; font-weight: 700; fill: var(--vg-text-primary); }
 .seats { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }

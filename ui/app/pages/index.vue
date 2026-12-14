@@ -79,7 +79,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
     <div class="grid3">
       <QuorumSeats :seats="seats" :view="view" :tier="tier" :group="tierInfo?.approver_group ?? null" :needed="tierInfo?.approvals ?? 0" />
-      <GhostCredential :ghost="state?.ghost ?? null" :tier="tier" :status="run?.status ?? null" />
+      <GhostCredential :ghost="state?.ghost ?? null" :tier="tier" :run="run" />
       <BlastRadius :blast="state?.blast ?? null" />
     </div>
 

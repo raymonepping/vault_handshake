@@ -65,18 +65,6 @@ async function signOut() {
 .fine { font-size: 13px; }
 .live { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--vg-text-secondary); }
 .vg-live-dot.off { background: var(--vg-text-dim); animation: none; }
-/* Phones: the rail becomes a slim strip of icons; the labels stay for
-   screen readers. The skill's shell has no narrow rail of its own. */
-@media (max-width: 900px) {
-  .vg-shell { flex-direction: column; }
-  .vg-sidebar { width: 100%; height: auto; min-height: 0; position: static; flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid var(--vg-glass-border); }
-  .sidebar-brand { padding: 8px 12px; }
-  .brand-name { display: none; }
-  .sidebar-nav { flex-direction: row; padding: 4px; gap: 4px; }
-  .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .vg-content { padding: 12px; overflow: visible; }
-  .live, .persona { display: none; }
-}
 /* shell.css: app shell for the Vault daylight-glass system (sidebar rail,
  * floating glass topbar, nav items, command palette). Extracted from
  * arcanium/ui/app/layouts/default.vue <style scoped>; tokens renamed from Arcanium's --arc- prefix to --vg-.
@@ -499,6 +487,18 @@ async function signOut() {
 .cmd-fade-enter-active, .cmd-fade-leave-active { transition: opacity 0.15s; }
 .cmd-fade-enter-from, .cmd-fade-leave-to { opacity: 0; }
 
-/* The skill's shell hides the rail at 900px and below with nothing in its
-   place; this console turns it into a strip of icons instead (above). */
+/* Phones: the rail becomes a slim strip of icons; the labels stay for
+   screen readers. The skill's shell hides the rail at 900px and below with
+   nothing in its place. This block stays last: before the shell rules, they
+   won on source order and the rail stood a full screen tall above the page. */
+@media (max-width: 900px) {
+  .vg-shell { flex-direction: column; }
+  .vg-sidebar { width: 100%; height: auto; min-height: 0; position: static; flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid var(--vg-glass-border); }
+  .sidebar-brand { padding: 8px 12px; }
+  .brand-name { display: none; }
+  .sidebar-nav { flex-direction: row; padding: 4px; gap: 4px; }
+  .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .vg-content { padding: 12px; overflow: visible; }
+  .live, .persona { display: none; }
+}
 </style>

@@ -21,6 +21,8 @@ test('screenshots @shots', async ({ page }) => {
   await page.waitForTimeout(2500);
   await page.screenshot({ path: shot('main-held-desktop'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
+  // Let the rail's width transition and the swimlane's scroll settle.
+  await page.waitForTimeout(1200);
   await page.screenshot({ path: shot('main-held-phone'), fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole('link', { name: 'Sign in as Bob to approve' }).click();
