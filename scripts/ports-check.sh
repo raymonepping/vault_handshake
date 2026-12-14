@@ -7,6 +7,8 @@ source "$(dirname -- "$0")/common.sh"
 
 names=$(grep -hoE '^VHS_PORT_[A-Z0-9_]+' "$VHS_ROOT/config/defaults.conf" "$VHS_ROOT/.env" 2>/dev/null | sort -u)
 published=$(podman ps --format '{{.Names}} {{.Ports}}' 2>/dev/null || true)
+# The runner (scripts/runner.js) is this lab's own process on the Mac, not a container.
+runner_pid=$(cat "$BUILD_DIR/run/runner/runner.pid" 2>/dev/null || true)
 conflicts=0
 for name in $names; do
   port=$(vhs_conf "$name")
@@ -20,6 +22,8 @@ for name in $names; do
       conflicts=$((conflicts + 1))
       ;;
     esac
+  elif [ -n "$runner_pid" ] && lsof -nP -iTCP:"$port" -sTCP:LISTEN -a -p "$runner_pid" >/dev/null 2>&1; then
+    printf '  %-22s %-6s in use by the runner, pid %s (this stack)\n' "$name" "$port" "$runner_pid"
   elif lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
     proc=$(lsof -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | awk 'NR==2 {print $1" (pid "$2")"}')
     printf '  %-22s %-6s CONFLICT: held by %s\n' "$name" "$port" "$proc"

@@ -11,7 +11,7 @@ export default defineNuxtConfig({
   ssr: false,
   devtools: { enabled: false },
   telemetry: false,
-  css: ['~/assets/css/main.css', '~/assets/css/handshake.css'],
+  css: ['~/assets/css/main.css', '~/assets/css/handshake.css', '~/assets/css/charts.css'],
   vite: { plugins: [tailwindcss()] },
   app: {
     head: {

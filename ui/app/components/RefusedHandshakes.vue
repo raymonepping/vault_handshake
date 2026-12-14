@@ -40,6 +40,7 @@ const rows = computed(() => [...pgRows.value, ...(props.file?.refusals ?? []).ma
       <h2 id="refused-title" class="vg-section-title">Refused handshakes</h2>
       <slot name="ask" />
     </div>
+    <slot name="status" />
     <p v-if="!rows.length" class="state-empty">
       <span>None yet. <code class="hs-mono">make tier1</code> shows two from PostgreSQL, <code class="hs-mono">make refusals</code> the rest.</span>
     </p>

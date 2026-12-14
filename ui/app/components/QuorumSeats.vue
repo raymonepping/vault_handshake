@@ -17,11 +17,14 @@ onMounted(() => (t = setInterval(() => (now.value = Date.now()), 1000)));
 onBeforeUnmount(() => t && clearInterval(t));
 
 const reached = computed(() => Boolean(props.seats && ['issued', 'changed', 'done'].includes(props.seats.status)));
-const live = computed(() => props.seats && !props.seats.identity && ['held', 'approved'].includes(props.seats.status));
 const left = computed(() => {
   if (!props.seats?.expires_at) return 0;
   return Math.max(0, Math.round((Date.parse(props.seats.expires_at) - now.value) / 1000));
 });
+// Live while Vault still holds the request: past its TTL Vault has dropped it,
+// even if the run file (an older run, a killed run) still says held.
+const live = computed(() => Boolean(props.seats && !props.seats.identity && ['held', 'approved'].includes(props.seats.status) && left.value > 0));
+const dropped = computed(() => Boolean(props.seats && !props.seats.identity && (props.seats.status === 'expired' || (['held', 'approved'].includes(props.seats.status) && left.value === 0))));
 const total = computed(() => {
   if (!props.seats?.expires_at || !props.seats.held_at) return 1;
   return Math.max(1, (Date.parse(props.seats.expires_at) - Date.parse(props.seats.held_at)) / 1000);
@@ -59,7 +62,8 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, 
           <p class="big hs-num">{{ count }} of {{ needed }} {{ needed === 1 ? 'approval' : 'approvals' }}</p>
           <p class="muted">
             from <code class="hs-mono">{{ group }}</code>
-            <template v-if="seats?.status === 'held'">; Vault holds the request.</template>
+            <template v-if="dropped">; nobody said yes in time, Vault dropped the request.</template>
+            <template v-else-if="seats?.status === 'held'">; Vault holds the request.</template>
             <template v-else-if="seats && ['issued', 'changed', 'done'].includes(seats.status)">; the quorum was reached.</template>
           </p>
         </div>
@@ -73,7 +77,7 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, 
           <a v-else-if="live" class="primary-button seat-btn" :href="`/api/seats/${seats.run}/${s.person}/login`">
             Sign in as {{ s.name.split(' ')[0] }} to approve
           </a>
-          <span v-else class="vg-pill">{{ seats.status === 'done' ? 'not needed' : 'waiting' }}</span>
+          <span v-else class="vg-pill">{{ dropped ? 'too late' : seats.status === 'done' ? 'not needed' : 'waiting' }}</span>
         </li>
       </ul>
       <p v-if="seats?.vault && view === 'eng'" class="vault-said hs-mono">

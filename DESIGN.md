@@ -52,8 +52,8 @@ keeps at WCAG AA (main.css lists the ratios; axe checks every page at
 3. **Quorum, ghost credential, blast radius** side by side (stacked below
    1100px): seats light only from Vault's request lookup; the countdown ring is
    Vault's request TTL, and closes green with a tick once the quorum is
-   reached. The ghost credential has a life track (asked, held, issued, given
-   back) lit from the run file's timestamps, and four slots (user, group,
+   reached; past its TTL the seats say "too late". The ghost credential has
+   a life track (asked, held, issued, given back, or expired) lit from the run file's timestamps, and four slots (user, group,
    sessions, lease) that stay dashed outlines until PostgreSQL has the user:
    "not issued" while held (no user exists until the unwrap). The eight
    tables lit from `has_table_privilege`.
@@ -64,6 +64,20 @@ keeps at WCAG AA (main.css lists the ratios; axe checks every page at
 
 Nothing on the screen is sample data. An empty part says which `make` target
 fills it.
+
+## The Stats page
+
+Ported from vault_identity's Stats page: two sections kept apart, "What
+happened" (run files, the refusals record, the event stream) and "How Vault
+is doing" (`/v1/sys/metrics` per node). Charts are hand-drawn SVG
+(`ui/app/components/viz/`, no chart library), drawn with the dataviz
+method: thin marks with a 4px rounded data end and 2px gaps, 2px lines with
+a ringed end dot, a hairline grid, a legend for two or more series, a
+tooltip on hover and on keyboard focus, and a table view on every chart.
+Every chart colour is a token in `ui/app/assets/css/charts.css`, validated
+with the skill's palette script (the ratios are in that file). Single
+series wear the console's meanings: approvals and quorum time gold,
+credential lifetime blue, refusals red. Times are 24-hour, local.
 
 ## Departures from the skill
 

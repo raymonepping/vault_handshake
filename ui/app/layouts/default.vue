@@ -9,6 +9,7 @@ const NAV = [
   { to: '/', label: 'Handshake', icon: 'M7 12l3 3 7-7M4 12a8 8 0 1016 0 8 8 0 00-16 0' },
   { to: '/runs', label: 'Runs and receipts', icon: 'M6 4h12v16l-3-2-3 2-3-2-3 2zM9 9h6M9 13h6' },
   { to: '/layers', label: 'Who owns what', icon: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5' },
+  { to: '/stats', label: 'Stats', icon: 'M4 20h16M7 16v-5M12 16V6M17 16v-8' },
 ];
 const title = computed(() => NAV.find((n) => n.to === route.path)?.label ?? 'The Handshake');
 async function signOut() {

@@ -506,3 +506,66 @@ opens Keycloak in the Mac's browser.
 - Fixed on the way: `.state-empty` is a flex column, so inline `code` in
   its text stacked one item per line; the swimlane and refusals empty
   states now wrap their text in one span.
+
+### Review and audit after the Ask buttons (2026-12-14)
+
+- A held run that never got its quorum failed without saying so: the run
+  file stayed `held`, the life track pulsed on Held, and the seats still
+  offered a sign-in for a request Vault had dropped. The role's wait now
+  has a `rescue` that records `status: expired` and `at.expired`, then
+  fails. The seats also treat a held run past its TTL as dropped (older
+  run files, killed runs). Tested with `vhs_quorum_ttl=6`: `rescued=1`,
+  status `expired`.
+- `make doctor` reported the runner's own port 14304 as a conflict
+  (`ports-check` knew only `vhs-` containers). It now recognises the
+  runner's pid, and the doctor says whether the runner answers.
+- The refusals panel shows its own run line (it was only at the top, and
+  only while running), and a refused press stays with its button until
+  the runner starts a new run.
+- `make clean-slate` stops the runner.
+
+## Stats page (2026-12-14)
+
+The console has a fourth tab, **Stats**, ported from vault_identity's
+(`6e974d4` there). "What happened" (`ui/server/lib/stats.ts`, pure): tiles,
+runs per tier by outcome, quorum time and credential lifetime per run (the
+newest 12), approvals per person, refusals per layer, Vault's audited
+answers per minute from the event stream. "How Vault is doing"
+(`ui/server/lib/metrics.ts`, `ui/server/plugins/metrics.ts`): every node's
+`/v1/sys/metrics`, read every 5 s, 15 minutes in memory. The four Vault
+configs got a listener `telemetry { unauthenticated_metrics_access = true }`
+and a top-level `telemetry { disable_hostname, usage_gauge_period = "1m" }`;
+`make down && make up` applied them. Charts in `ui/app/components/viz/`,
+tokens in `ui/app/assets/css/charts.css`.
+
+- Tested: `ui/test/stats.test.ts` (4), `ui/test/metrics.test.ts` (7, one
+  new); `e2e/tests/stats.spec.ts` (3); axe on `/stats` at both widths;
+  `make verify` checks every node's metrics without a token (70 checks).
+- Learned: the usage gauges (tokens by policy, entities) can arrive in
+  different intervals; the sampler now keeps each family on its own, or the
+  policy chart went empty. A line across a stretch without samples (the lab
+  was down) is broken, not bridged.
+- Found on the way: a held run waited about twice its quorum TTL (each
+  Ansible poll costs about as long as its 2 s delay, so `retries` alone was
+  not a clock). The wait now ends on the clock (`now()` against `at.held`),
+  then the rescue records `expired`. The console treats a held run past its
+  TTL as expired too (a run stopped by the runner's limit stayed `held`).
+
+## Ask buttons without the CLI's browser login (2026-12-14)
+
+With Sam's hand expired, an Ask press made the runner's `make tier` start
+`vault login -method=oidc`: Keycloak opened in a new tab and ended on the
+CLI's own `localhost:8250` "close this window" page, not on the console
+(reported by the user). Now the runner asks `scripts/login.sh --check`
+first and answers 428 when the hand would not outlast a held tier. The
+console then sends the same tab to Keycloak for the requester
+(`/api/runner/hand/<action>`, PKCE, `login_hint`, bound to the session),
+logs them in at `jwt/` (role `person`, 900 s) and posts the token to the
+runner, which writes `.secrets/hands/<requester>` (0600, via a rename) and
+starts the run. The browser lands on `/?ask=tier<n>` with that tier
+selected. `e2e/tests/runner.spec.ts` covers it (Sam's hand forgotten first);
+`scripts/runner.test.js` covers the 428 and the hand write.
+
+- Fixed on the way: the event stream's keep-alive called `pushComment`,
+  which h3 1.15 does not have: an uncaught `TypeError` every 15 s per open
+  stream since prompt 07. It now pushes a `beat` event the page ignores.

@@ -1,15 +1,15 @@
 <!-- What the runner on the Mac is doing: the make target, how long, and its
-     last line (Engineer view). Shown while any run goes, and for ten minutes
-     after a run of the selected tier ended. -->
+     last line (Engineer view). Each panel shows its own action's run, and for
+     ten minutes after it ended; with others, also any other run going. -->
 <script setup lang="ts">
-const props = defineProps<{ runner: RunnerState | null; error: string; view: 'eng' | 'exec'; tier: number }>();
+const props = defineProps<{ runner: RunnerState | null; error: { action: string; message: string } | null; view: 'eng' | 'exec'; action: string; others?: boolean }>();
 const run = computed(() => {
   const r = props.runner?.run;
   if (!r) return null;
-  if (r.state === 'running') return r;
-  const endedAgo = Date.now() - (Date.parse(r.started_at) + r.duration_ms);
-  return r.action === `tier${props.tier}` && endedAgo < 600_000 ? r : null;
+  if (r.action !== props.action) return props.others && r.state === 'running' ? r : null;
+  return r.state === 'running' || Date.now() - (Date.parse(r.started_at) + r.duration_ms) < 600_000 ? r : null;
 });
+const err = computed(() => (props.error?.action === props.action ? props.error.message : ''));
 const secs = computed(() => Math.round((run.value?.duration_ms ?? 0) / 1000));
 const last = computed(() => run.value?.lines.filter((l) => l.trim()).at(-1) ?? '');
 const waitsForBrowser = computed(() => run.value?.state === 'running' && run.value.lines.some((l) => l.startsWith('login: your browser opens')));
@@ -24,7 +24,7 @@ const said = computed(() => {
 </script>
 
 <template>
-  <div v-if="error" class="inline-notice error" role="alert">{{ error }}</div>
+  <div v-if="err" class="inline-notice error" role="alert">{{ err }}</div>
   <div v-else-if="run" class="inline-notice status" :class="{ error: ['failed', 'timed-out'].includes(run.state), running: run.state === 'running' }" role="status">
     <span class="line">
       <i v-if="run.state === 'running'" class="vg-live-dot" aria-hidden="true" />

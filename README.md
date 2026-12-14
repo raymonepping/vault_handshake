@@ -85,8 +85,17 @@ says yes. Without a browser: `HANDS=stagehand make tier2` and
 Or start a tier from the console itself: signed in as Sam, **Ask as Sam**
 runs `make tier<n>` on the Mac for the selected tier, and **Run the
 refusals** runs `make refusals`. A small runner (`scripts/runner.js`,
-started by `make up`) does the asking with Sam's own hand; if that hand has
-expired, the browser opens Keycloak for Sam as `make login` would.
+started by `make up`) does the asking with Sam's own hand. If that hand has
+expired, the same browser tab goes to Keycloak's sign-in for Sam and comes
+back to the console, and the tier starts with the fresh hand.
+
+The **Stats** tab counts what happened (runs per tier and how they ended,
+how long each quorum took, how long each credential lived, who said yes,
+which layer said no, Vault's audited answers per minute) and shows how Vault
+carried it: requests, request time, Raft commit time and audit write time
+per node, and response codes and tokens created over all nodes, from each
+node's `/v1/sys/metrics`, sampled every 5 s for the last 15 minutes. Every
+chart has its numbers behind "Show the numbers".
 
 ## Daily
 

@@ -7,13 +7,19 @@
 //   - a request with an Origin header is refused (browsers never call it), and
 //     the Host header must name this runner (DNS rebinding);
 //   - the target comes from the fixed list below, never from the request;
-//   - one run at a time; a run that outlives the quorum wait is stopped.
+//   - one run at a time; a run that outlives the quorum wait is stopped;
+//   - every run uses the requester's hand (.secrets/hands/<requester>). If it
+//     would not outlast a held tier, the runner answers 428 and runs nothing:
+//     the console signs the requester in through Keycloak in the same browser
+//     tab and posts the fresh Vault token, which the runner writes as the hand
+//     (0600) before it starts. The CLI's browser login (a localhost:8250 page
+//     that does not lead back to the console) is never started from here.
 // Output stays in memory (the last lines, for the console to show); the log
 // file holds events only.
 import { createServer } from 'node:http';
-import { spawn as nodeSpawn } from 'node:child_process';
+import { spawn as nodeSpawn, execFile } from 'node:child_process';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { mkdirSync, chmodSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, chmodSync, writeFileSync, rmSync, renameSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -24,9 +30,25 @@ const KEEP = 20;
 const MAKE_VARS = new Set(['MAKEFLAGS', 'MAKELEVEL', 'MFLAGS', 'MAKEOVERRIDES', 'MAKE_TERMOUT', 'MAKE_TERMERR']);
 export const childEnv = (env) => Object.fromEntries(Object.entries(env).filter(([k]) => !MAKE_VARS.has(k)));
 
+// A Vault service or batch token, nothing else, is written as a hand.
+export const HAND_RE = /^hv[sb]\.[A-Za-z0-9_-]{20,}$/;
+
+// The hand outlives a held tier's wait: scripts/login.sh --check, which never logs in.
+const checkHandWith = (root, requester) => () =>
+  new Promise((ok) => execFile(join(root, 'scripts/login.sh'), ['--check', requester], { cwd: root, timeout: 15_000 }, (err) => ok(!err)));
+
+// The hand file, written whole or not at all.
+const writeHandWith = (root, requester) => (token) => {
+  const dir = join(root, '.secrets/hands');
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const tmp = join(dir, `.${requester}.${process.pid}`);
+  writeFileSync(tmp, token, { mode: 0o600 });
+  renameSync(tmp, join(dir, requester));
+};
+
 const log = (event, fields = {}) => console.log(JSON.stringify({ ts: new Date().toISOString(), event, ...fields }));
 
-export function createRunner({ root, token, timeoutMs, spawn = nodeSpawn, kill = process.kill, env = process.env, now = Date.now }) {
+export function createRunner({ root, token, timeoutMs, requester = 'sam', spawn = nodeSpawn, kill = process.kill, env = process.env, now = Date.now, checkHand = checkHandWith(root, requester), writeHand = writeHandWith(root, requester) }) {
   const want = Buffer.from(`Bearer ${token}`);
   let seq = 0;
   let current = null;
@@ -95,6 +117,43 @@ export function createRunner({ root, token, timeoutMs, spawn = nodeSpawn, kill =
     return [`127.0.0.1:${p}`, `localhost:${p}`, `host.containers.internal:${p}`].includes(host ?? '');
   };
 
+  const readBody = (req) =>
+    new Promise((ok, bad) => {
+      let size = 0;
+      const chunks = [];
+      req.on('data', (c) => {
+        size += c.length;
+        if (size > 4096) return bad(new Error('too large'));
+        chunks.push(c);
+      });
+      req.on('end', () => ok(Buffer.concat(chunks).toString('utf8')));
+      req.on('error', bad);
+    });
+
+  async function ask(req, res, action) {
+    if (!ACTIONS.includes(action)) return send(res, 404, { error: 'no such action' });
+    if (current) return send(res, 409, { error: 'a run is going', run: view(current) });
+    let hand = null;
+    try {
+      const raw = await readBody(req);
+      hand = raw.trim() ? JSON.parse(raw).hand ?? null : null;
+    } catch {
+      return send(res, 400, { error: 'send JSON, at most 4 KiB' });
+    }
+    if (hand !== null) {
+      if (typeof hand !== 'string' || !HAND_RE.test(hand)) return send(res, 400, { error: 'that is not a Vault token' });
+      writeHand(hand);
+      log('hand_written', { requester });
+    } else if (!(await checkHand())) {
+      return send(res, 428, { error: `${requester} holds no hand that outlasts a held tier: sign in first`, needs_hand: true });
+    }
+    try {
+      return send(res, 202, { run: start(action) });
+    } catch (e) {
+      return send(res, e.code === 409 ? 409 : 404, { error: e.message, run: view(current) });
+    }
+  }
+
   const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://runner').pathname;
     if (!hostOk(req.headers.host)) return send(res, 400, { error: 'unexpected Host header' });
@@ -104,11 +163,10 @@ export function createRunner({ root, token, timeoutMs, spawn = nodeSpawn, kill =
     if (req.method === 'GET' && path === '/run') return send(res, 200, { run: view(current ?? latest) });
     const m = /^\/run\/([a-z0-9]+)$/.exec(path);
     if (req.method === 'POST' && m) {
-      try {
-        return send(res, 202, { run: start(m[1]) });
-      } catch (e) {
-        return send(res, e.code === 409 ? 409 : 404, { error: e.message, run: view(current) });
-      }
+      return void ask(req, res, m[1]).catch((e) => {
+        log('ask_failed', { message: String(e.message).slice(0, 200) });
+        if (!res.headersSent) send(res, 500, { error: 'the runner hit an error; see its log' });
+      });
     }
     return send(res, 404, { error: 'no such route' });
   });
@@ -129,7 +187,8 @@ function main() {
   writeFileSync(tokenFile, token, { mode: 0o600 });
   chmodSync(tokenFile, 0o600);
 
-  const r = createRunner({ root, token, timeoutMs });
+  const requester = JSON.parse(readFileSync(join(root, 'config/story.json'), 'utf8')).requester;
+  const r = createRunner({ root, token, timeoutMs, requester });
   r.server.listen(port, '127.0.0.1', () => log('runner_started', { port }));
   const stop = (sig) => {
     log('runner_stopping', { signal: sig });

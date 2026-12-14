@@ -12,6 +12,8 @@
 #              door without a person at the keyboard.
 # Prints the entity, its identity policies and the accessor's fingerprint,
 # never the token. FORCE=1 logs in again even when the hand still works.
+# --check <person>: exit 0 if the hand outlives a held tier's wait, 3 if not;
+# never logs in (the runner asks before the console's Ask buttons start a run).
 # --forget <person>: revoke the hand (revoke-self) and delete its file; the
 # rehearsal and the e2e suite forget the stage-hand hand they made, so the
 # show's first `make tier` still opens the browser.
@@ -21,8 +23,12 @@ umask 077
 source "$(dirname -- "$0")/common.sh"
 cd "$VHS_ROOT"
 forget=false
+check=false
 if [ "${1:-}" = --forget ]; then
   forget=true
+  shift
+elif [ "${1:-}" = --check ]; then
+  check=true
   shift
 fi
 person=${1:-sam}
@@ -52,6 +58,10 @@ fi
 # A held tier waits up to the quorum TTL before it collects, so a hand is
 # reused only if it outlives that wait with room to spare.
 need=$(($(vhs_conf VHS_QUORUM_TTL) + 120))
+if [ "$check" = true ]; then
+  info_json=$(lookup) && [ "$(jq -r '.data.ttl' <<<"$info_json")" -gt "$need" ] && exit 0
+  exit 3
+fi
 if [ "${FORCE:-0}" != 1 ] && info_json=$(lookup) && [ "$(jq -r '.data.ttl' <<<"$info_json")" -gt "$need" ]; then
   echo "login: $person's hand still works ($(jq -r '.data.ttl' <<<"$info_json") s left); FORCE=1 to log in again"
   exit 0

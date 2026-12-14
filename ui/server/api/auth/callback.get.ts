@@ -1,6 +1,7 @@
-// GET /api/auth/callback: Keycloak returns here, for the presenter and for an
-// approver's seat. The state is single use. A seat's callback must come from
-// the browser session that pressed the seat, for the person on that seat;
+// GET /api/auth/callback: Keycloak returns here, for the presenter, for an
+// approver's seat, and for the requester's hand (an Ask button). The state is
+// single use. A seat's callback must come from the browser session that
+// pressed the seat, for the person on that seat;
 // then that person logs in to Vault's jwt/ door with their own token and says
 // yes with it. Their Vault token stays server side until the run collects or
 // the request expires (an approval dies with its token, D18).
@@ -19,6 +20,30 @@ export default defineEventHandler(async (event) => {
     setSessionCookie(event, s.id);
     log('session.created', { person: who.person });
     return sendRedirect(event, '/', 302);
+  }
+
+  // The requester's hand for an Ask button: their own token, through jwt/,
+  // handed to the runner on the Mac, which writes it and starts the run.
+  if (st.kind === 'hand') {
+    const presenter = currentSession(event);
+    if (!presenter || presenter.id !== st.sid) throw createError({ statusCode: 403, statusMessage: 'this sign-in was started from another session' });
+    const home = (said: string) => sendRedirect(event, `/?ask=${encodeURIComponent(st.action ?? '')}&said=${encodeURIComponent(said)}`, 302);
+    if (who.person !== st.person) {
+      log('hand.wrong_person', { want: st.person, signed_in: who.person });
+      return home(`signed in as ${who.person}, not ${st.person}: nothing was started`);
+    }
+    const login = await vault.call('', 'POST', 'auth/jwt/login', { role: 'person', jwt: tokens.access_token });
+    if (login.status !== 200) {
+      log('hand.vault_login_refused', { person: who.person, status: login.status });
+      return home(`Vault: ${login.status} ${login.said}`);
+    }
+    const token: string = login.body.auth.client_token;
+    const r = await runnerCall('POST', `/run/${st.action}`, { hand: token });
+    log('hand.run_started', { person: who.person, action: st.action, status: r.status });
+    if (r.status === 202) return home(`${who.person} signed in; make ${st.action} is running on the Mac`);
+    // The runner did not take it: sign that token out again.
+    await vault.call(token, 'POST', 'auth/token/revoke-self').catch(() => null);
+    return home(`the runner did not start make ${st.action}: ${r.error ?? r.status}`);
   }
 
   // An approver's seat.

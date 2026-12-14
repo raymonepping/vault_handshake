@@ -8,34 +8,45 @@ const props = defineProps<{
   ghost: { username: string; group: string; sessions: number; lease: { ttl: number; total: number; expire_time: string } | null } | null;
   tier: number;
   run: Run | null;
+  quorumTtl: number;
 }>();
 const pct = computed(() => (props.ghost?.lease ? Math.max(0, Math.min(100, (props.ghost.lease.ttl / props.ghost.lease.total) * 100)) : 0));
 
 const failed = computed(() => props.run?.status === 'failed');
+// Expired as recorded, or held past Vault's TTL (a run that was stopped while it waited).
+const expired = computed(
+  () =>
+    props.run?.status === 'expired' ||
+    (['held', 'approved'].includes(props.run?.status ?? '') && Boolean(props.run?.at.held) && Date.now() - Date.parse(props.run!.at.held!) > props.quorumTtl * 1000),
+);
 const stops = computed(() => {
   const all = [
     { key: 'requested', label: 'Asked', kind: 'human' },
     { key: 'held', label: 'Held', kind: 'machine' },
     { key: 'issued', label: 'Issued', kind: 'machine' },
-    { key: 'revoked', label: failed.value ? 'Failed' : 'Given back', kind: failed.value ? 'refusal' : 'done' },
+    expired.value
+      ? { key: 'expired', label: 'Expired', kind: 'refusal' }
+      : { key: 'revoked', label: failed.value ? 'Failed' : 'Given back', kind: failed.value ? 'refusal' : 'done' },
   ].filter((s) => s.key !== 'held' || props.tier > 1);
   const at = props.run?.at ?? {};
   const start = at.requested ? Date.parse(at.requested) : NaN;
-  const reached = all.map((s) => Boolean(at[s.key]));
+  // A stopped run has no at.expired: past the TTL its Expired stop is reached all the same.
+  const reached = all.map((s) => Boolean(at[s.key]) || (s.key === 'expired' && expired.value));
   const last = reached.lastIndexOf(true);
   return all.map((s, i) => ({
     ...s,
     on: reached[i],
-    now: i === last && !at.revoked,
+    now: i === last && !at.revoked && !expired.value,
     t: at[s.key] && i > 0 ? `+${Math.max(0, Math.round((Date.parse(at[s.key]!) - start) / 1000))} s` : '',
   }));
 });
-const held = computed(() => props.tier > 1 && ['requesting', 'held', 'approved'].includes(props.run?.status ?? ''));
+const held = computed(() => props.tier > 1 && !expired.value && ['requesting', 'held', 'approved'].includes(props.run?.status ?? ''));
 const headline = computed(() => {
   if (props.ghost) return 'live in PostgreSQL';
   if (held.value) return 'not issued';
   if (props.run?.status === 'done') return 'given back';
   if (failed.value) return 'run failed';
+  if (expired.value) return 'expired, never issued';
   return 'no credential';
 });
 </script>
@@ -47,7 +58,7 @@ const headline = computed(() => {
       <li v-for="s in stops" :key="s.key" class="stop" :class="[`stop--${s.kind}`, { 'stop--on': s.on, 'stop--now': s.now }]">
         <i class="dot" aria-hidden="true" />
         <span class="lbl">{{ s.label }}</span>
-        <span class="t hs-num">{{ s.t || (s.on ? 'start' : 'not yet') }}</span>
+        <span class="t hs-num">{{ s.t || (!s.on ? 'not yet' : s.key === 'requested' ? 'start' : 'past its TTL') }}</span>
       </li>
     </ol>
     <p class="user" :class="{ 'user--live': ghost }">{{ headline }}</p>
@@ -80,6 +91,7 @@ const headline = computed(() => {
     </dl>
     <p v-if="ghost" class="muted">Dropped from PostgreSQL the moment Ansible revokes the lease.</p>
     <p v-else-if="held" class="muted">No PostgreSQL user exists yet. Vault holds the request as a wrapping token until the quorum is in; the user is created when Ansible collects it.</p>
+    <p v-else-if="expired" class="muted">Nobody said yes within the quorum time. Vault dropped the request; no PostgreSQL user was ever created.</p>
     <p v-else-if="run?.status === 'done'" class="muted">Ansible revoked the lease after the change. Nobody holds a database user for this tier now.</p>
     <p v-else class="muted">Nobody holds a database user for this tier right now.</p>
   </section>

@@ -19,7 +19,7 @@ function limited(key: string, max: number, windowMs: number) {
 export default defineEventHandler((event) => {
   const path = event.path.split('?')[0];
   if (!path.startsWith('/api/')) return;
-  if (path.startsWith('/api/auth/') || path.includes('/login')) {
+  if (path.startsWith('/api/auth/') || path.includes('/login') || path.startsWith('/api/runner/hand/')) {
     const ip = getRequestIP(event) ?? 'unknown';
     if (limited(`auth:${ip}`, 30, 60_000)) throw createError({ statusCode: 429, statusMessage: 'too many sign-in attempts; wait a minute' });
   }

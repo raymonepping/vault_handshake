@@ -20,6 +20,7 @@ fi
   echo "Aborted."
   exit 1
 }
+"$VHS_ROOT/scripts/runner.sh" stop >/dev/null || true
 for stack in app data identity vault seal; do
   "$VHS_ROOT/scripts/compose.sh" "$stack" down -v --remove-orphans 2>/dev/null || true
 done

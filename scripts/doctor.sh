@@ -131,6 +131,7 @@ kept=$(find .secrets/approvals -type f 2>/dev/null | wc -l | tr -d ' ')
 
 echo "console"
 running vhs-ui || fix "vhs-ui is not running" "make up"
+"$VHS_ROOT/scripts/runner.sh" status >/dev/null 2>&1 && fine "the runner answers (the console's Ask buttons work)" || fix "the runner is not running: the console has no Ask buttons" "make runner-start"
 if running vhs-ui; then
   curl -sf --cacert vault-tls/ca-chain.pem "https://localhost:$(vhs_conf VHS_PORT_WEB)/api/healthz" >/dev/null && fine "the console answers over HTTPS" || fix "the console does not answer" "make app-logs"
   for n in 1 2 3; do

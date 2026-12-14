@@ -75,14 +75,37 @@
               Run {{ handshake_run.run }}. Approve in the console ({{ vhs_web_url }}/) or:
               make approve AS=<person> RUN={{ handshake_run.run }}
 
-        - name: Wait for the quorum (Vault's answer, every 2 s, until its TTL)
-          community.hashi_vault.vault_write:
-            path: sys/control-group/request
-            data: { accessor: "{{ handshake_req.data.wrap_info.accessor }}" }
-          register: handshake_wait
-          until: handshake_wait.data.data.approved | default(false)
-          retries: "{{ (vhs_quorum_ttl | int) // 2 }}"
-          delay: 2
+        - name: Wait for the quorum
+          block:
+            # Bounded by the clock, not the retry count: each poll costs about
+            # as long as its delay, so retries alone waited twice the TTL.
+            - name: Wait for the quorum (Vault's answer, every 2 s, until its TTL)
+              community.hashi_vault.vault_write:
+                path: sys/control-group/request
+                data: { accessor: "{{ handshake_req.data.wrap_info.accessor }}" }
+              register: handshake_wait
+              until: >-
+                (handshake_wait.data.data.approved | default(false))
+                or (now(utc=true) - (handshake_run.at.held | to_datetime('%Y-%m-%dT%H:%M:%SZ'))).total_seconds() > (vhs_quorum_ttl | int)
+              retries: "{{ (vhs_quorum_ttl | int) // 2 }}"
+              delay: 2
+
+            - name: The quorum came
+              ansible.builtin.assert:
+                that: handshake_wait.data.data.approved | default(false)
+                quiet: true
+          rescue:
+            # The run file says so, or the console shows a dead request as held.
+            - name: Record that the quorum never came
+              ansible.builtin.include_tasks: record.yml
+              vars:
+                handshake_update:
+                  status: expired
+                  at: { expired: "{{ lookup('ansible.builtin.pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}" }
+
+            - name: Nobody said yes in time
+              ansible.builtin.fail:
+                msg: "{{ handshake_run.run }}: the quorum did not come within {{ vhs_quorum_ttl }} s; Vault has dropped the request and no credential exists."
 
         - name: Record the approvals
           ansible.builtin.include_tasks: record.yml

@@ -12,13 +12,14 @@ export function decodeJwt(token: string): Record<string, unknown> {
 }
 
 export interface LoginState {
-  kind: 'presenter' | 'seat';
+  kind: 'presenter' | 'seat' | 'hand';
   verifier: string;
   nonce: string;
   origin: string;
   sid?: string; // seats: the presenter session that asked
   run?: string;
   person?: string;
+  action?: string; // a hand: the make target to start once the requester is signed in
   created: number;
 }
 

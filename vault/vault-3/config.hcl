@@ -23,6 +23,17 @@ listener "tcp" {
   tls_cert_file   = "/vault/config/tls/vault.crt"
   tls_key_file    = "/vault/config/tls/vault.key"
   tls_min_version = "tls13"
+
+  # The console's Stats page reads /v1/sys/metrics without a token
+  # (operational numbers only; docs/security-model.md).
+  telemetry {
+    unauthenticated_metrics_access = true
+  }
+}
+
+telemetry {
+  disable_hostname   = true
+  usage_gauge_period = "1m"
 }
 
 storage "raft" {

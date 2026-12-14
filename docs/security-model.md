@@ -14,7 +14,7 @@ Every claim here is checked by `make boundary`, `make rehearsal` or
 | Ansible, setup phases | scoped tokens `ansible-seal`, `ansible-platform` | init, unseal, root rotation, the console token, revoke the tier leases on reset | read a credential, approve, unwrap, write a policy |
 | Terraform | scoped tokens `tf-seal`, `tf-platform` | declare mounts, roles, policies, the EGP, identity | use any of it |
 | The console | its own token `hs-console`; Vault-issued PostgreSQL user `observer` | look up requests and leases, read the eight tables | a tier credential, authorize, unwrap, revoke |
-| The runner (`scripts/runner.js`, on the Mac) | the console, with a bearer token new on every runner start (`.build/run/runner/`, 0600) | start `make tier1`, `tier2`, `tier3` or `refusals`, one at a time, when the console's signed-in person is the requester | any other target or argument; a request from a browser (any `Origin`); a foreign `Host` |
+| The runner (`scripts/runner.js`, on the Mac) | the console, with a bearer token new on every runner start (`.build/run/runner/`, 0600) | start `make tier1`, `tier2`, `tier3` or `refusals`, one at a time, when the console's signed-in person is the requester; write the requester's hand from a Vault token the console got through that person's own Keycloak sign-in | any other target or argument; a request from a browser (any `Origin`); a foreign `Host`; a hand that is not shaped like a Vault token |
 | Vault | | every decision and the audit record | |
 
 No root token is valid after bootstrap. No tool token can rewrite its own
@@ -61,10 +61,19 @@ policy (`make boundary`).
   start `make tier<n>` on the Mac, and that run uses
   `.secrets/hands/<requester>` as the terminal does. The console allows it
   only for a session signed in as the requester; the runner itself only
-  checks its bearer token. It listens on `127.0.0.1:14304`, but any
+  checks its bearer token. When the hand has run out, the console signs the
+  requester in through Keycloak (same tab), logs them in at `jwt/` and
+  passes that Vault token to the runner, which writes it as the hand: for a
+  moment the console holds the requester's token, as it holds an
+  approver's. It listens on `127.0.0.1:14304`, but any
   container on the Podman machine can reach that port, so the token is the
   boundary. Its output reaches a browser only through the console's
   redactor.
+- **Vault's telemetry is readable without a token.** Each listener serves
+  `/v1/sys/metrics` unauthenticated (`unauthenticated_metrics_access`) for
+  the Stats page: request counts and timings, response codes, token counts
+  per policy, lease and entity counts. No secret and no token value, but
+  anyone who can reach a Vault port can read them.
 - **The approver decides alone.** The lab proves that the right people said
   yes, not that the change was a good idea.
 

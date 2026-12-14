@@ -99,17 +99,21 @@ export interface RunnerRun { id: number; action: string; state: string; started_
 export interface RunnerState { available: boolean; run: RunnerRun | null; error?: string; may_ask: boolean; requester: string }
 export function useRunner() {
   const { data: runner, refresh } = usePoll<RunnerState>(() => '/api/runner', 2000);
-  const error = ref('');
+  // A refused press, kept with its action, until the runner starts a new run.
+  const error = ref<{ action: string; message: string } | null>(null);
   const asking = ref(false);
+  watch(() => runner.value?.run?.id, () => (error.value = null));
   const busy = computed(() => asking.value || runner.value?.run?.state === 'running');
   async function ask(action: string) {
     asking.value = true;
-    error.value = '';
+    error.value = null;
     try {
-      await $fetch(`/api/runner/${action}`, { method: 'POST' });
+      const r = await $fetch<{ sign_in?: string }>(`/api/runner/${action}`, { method: 'POST' });
+      // The requester's hand ran out: Keycloak in this tab, then back here.
+      if (r?.sign_in) return window.location.assign(r.sign_in);
       await refresh();
     } catch (e: any) {
-      error.value = e?.data?.statusMessage || e?.statusMessage || 'the runner did not start it';
+      error.value = { action, message: e?.data?.statusMessage || e?.statusMessage || 'the runner did not start it' };
     } finally {
       asking.value = false;
     }

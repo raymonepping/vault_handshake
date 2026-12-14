@@ -41,6 +41,7 @@ export default defineEventHandler(async (event) => {
   const rf = listRunFiles().filter((f) => f.name.startsWith('rf-')).at(-1);
   return {
     company: story.company,
+    quorum_ttl: cfg.quorumTtl,
     tier: { tier: tier.tier, name: tier.name, approver_group: tier.approver_group, approvals: tier.approvals, db_role: tier.db_role, table: tier.table, says: tier.says },
     tiers: story.tiers.map((t) => ({ tier: t.tier, name: t.name, approvals: t.approvals, approver_group: t.approver_group })),
     people: Object.fromEntries(Object.entries(story.people).map(([k, p]) => [k, { name: p.name, groups: p.groups }])),

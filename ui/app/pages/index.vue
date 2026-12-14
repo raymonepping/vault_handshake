@@ -36,7 +36,10 @@ const runEvents = computed(() => {
   });
 });
 
-const notice = computed(() => (route.query.said ? `${route.query.seat}: ${route.query.said}` : ''));
+// Back from a seat (?seat=) or from the requester's sign-in for an Ask button (?ask=).
+const notice = computed(() => (!route.query.said ? '' : route.query.seat ? `Seat: ${route.query.seat}: ${route.query.said}` : String(route.query.said)));
+const asked = /^tier([123])$/.exec(String(route.query.ask ?? ''));
+if (asked) tier.value = Number(asked[1]);
 // Back from an approver seat: show the tier of the run that seat belongs to.
 watch(runs, (list) => {
   const r = (list ?? []).find((x) => x.run === route.query.run);
@@ -76,7 +79,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     </section>
 
     <div v-if="notice" class="inline-notice" role="status">
-      <span>Seat: {{ notice }}</span>
+      <span>{{ notice }}</span>
       <button type="button" class="secondary-button" @click="dismiss">Dismiss</button>
     </div>
 
@@ -85,19 +88,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         <AskButton :runner="runner" :busy="busy" :action="`tier${tier}`" :label="askAs" :view="view" @ask="ask" />
       </template>
       <template #status>
-        <RunnerStatus :runner="runner" :error="askError" :view="view" :tier="tier" />
+        <RunnerStatus :runner="runner" :error="askError" :view="view" :action="`tier${tier}`" others />
       </template>
     </Swimlane>
 
     <div class="grid3">
       <QuorumSeats :seats="seats" :view="view" :tier="tier" :group="tierInfo?.approver_group ?? null" :needed="tierInfo?.approvals ?? 0" />
-      <GhostCredential :ghost="state?.ghost ?? null" :tier="tier" :run="run" />
+      <GhostCredential :ghost="state?.ghost ?? null" :tier="tier" :run="run" :quorum-ttl="state?.quorum_ttl ?? 600" />
       <BlastRadius :blast="state?.blast ?? null" />
     </div>
 
     <RefusedHandshakes :file="state?.refusals ?? null" :stream="events" :view="view">
       <template #ask>
         <AskButton :runner="runner" :busy="busy" action="refusals" label="Run the refusals" :view="view" @ask="ask" />
+      </template>
+      <template #status>
+        <RunnerStatus :runner="runner" :error="askError" :view="view" action="refusals" />
       </template>
     </RefusedHandshakes>
     <ReceiptCard :run="run?.run ?? null" :status="run?.status ?? null" :view="view" />

@@ -147,6 +147,8 @@ section_console() {
   check "the API is closed without a session (401)" test "$(curl -s -o /dev/null -w '%{http_code}' --cacert vault-tls/ca-chain.pem $web/api/me)" = 401
   check "a cross-site write is refused (403)" test "$(curl -s -o /dev/null -w '%{http_code}' --cacert vault-tls/ca-chain.pem -X POST -H 'Origin: https://evil.example' $web/api/auth/logout)" = 403
   check "the console reads the three audit files and the PostgreSQL log" bash -c "podman exec vhs-ui test -r /audit/vault-1/audit.log -a -r /audit/vault-2/audit.log -a -r /audit/vault-3/audit.log -a -r /pglog/postgresql.json"
+  check "the runner answers (the console's Ask buttons)" ./scripts/runner.sh status
+  check "every Vault node's /v1/sys/metrics answers without a token (the Stats page)" bash -c "for p in $(vhs_conf VHS_PORT_VAULT_S) $(vhs_conf VHS_PORT_VAULT_1) $(vhs_conf VHS_PORT_VAULT_2) $(vhs_conf VHS_PORT_VAULT_3); do curl -sf --cacert vault-tls/ca-chain.pem https://127.0.0.1:\$p/v1/sys/metrics | jq -e '.Gauges | length > 0' >/dev/null || exit 1; done"
   check "no one-shot init container left behind" bash -c "! podman ps -a --filter name=^vhs-.*_init --format '{{.Names}}' | grep . >/dev/null"
 }
 
@@ -154,7 +156,7 @@ section_units() {
   echo "units"
   check "lint (shellcheck, terraform fmt and validate, ansible-lint, node --check)" ./scripts/lint.sh
   check "story-check and its unit tests" bash -c "node scripts/story-check.js && node --test scripts/"
-  check "console unit tests (parsers, redaction, receipt, sessions)" bash -c "cd ui && npm test"
+  check "console unit tests (parsers, redaction, receipt, sessions, stats, metrics)" bash -c "cd ui && npm test"
 }
 
 section_idempotency() {

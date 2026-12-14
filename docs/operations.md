@@ -43,7 +43,7 @@ that Vault has dropped the request and the run fails without a credential.
 | --- | --- |
 | A login answers `permission denied` | VM clock behind the Mac: `make clock-sync` |
 | The seat sign-in shows the wrong person | it was opened in another console session: sign in again, press the seat again |
-| `make tier2` waits and then fails | nobody approved within 10 minutes; `make stage-reset CONFIRM=yes` |
+| `make tier2` waits and then fails | nobody approved within 10 minutes: the run file says `expired`, the console shows the seats as too late; `make stage-reset CONFIRM=yes` |
 | `control group: invalid accessor` | the request expired |
 | The console has no Ask button | the runner is not running: `make runner-start` (`make runner-status`) |
 | The console shows nothing live | `make doctor` (the console must read the audit files and the PostgreSQL log) |

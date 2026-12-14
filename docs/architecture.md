@@ -10,7 +10,8 @@ network vhs-internal                              every Vault listener: TLS 1.3,
  │            https://keycloak.localhost:14302)
  ├─ data:     postgres 17 (database marigold, schema ops; 127.0.0.1:14303)
  ├─ app:      ui (Nuxt 4: SPA and Nitro server, https://localhost:14301)
- └─ on the Mac: Make, Terraform, Ansible (.venv), the vault CLI, the browser
+ └─ on the Mac: Make, Terraform, Ansible (.venv), the vault CLI, the browser,
+              the runner (scripts/runner.js, 127.0.0.1:14304: the console's Ask buttons)
 ```
 
 ## One request, end to end (tier 2)
@@ -62,3 +63,12 @@ never act) and a PostgreSQL user for itself (`database/creds/observer`,
 read-only). It tails the three audit files and PostgreSQL's jsonlog, polls
 `pg_roles`, the grants and `ops.change_log`, and watches the run files.
 Every event cites its source; nothing is sample data.
+
+The console acts in one way only: signed in as the requester, its Ask
+buttons ask the runner on the Mac (bearer token, a fixed list of four make
+targets) to start `make tier<n>` or `make refusals`, which then run with
+the requester's own hand. When that hand has run out the runner answers
+428; the console then signs the requester in through Keycloak in the same
+tab, logs them in at `jwt/`, and passes the token to the runner as the
+hand. For the Stats tab it also reads every node's
+`/v1/sys/metrics` every 5 s (no token) and keeps 15 minutes in memory.

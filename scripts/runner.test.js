@@ -16,23 +16,27 @@ function fakeSpawn() {
   return { spawn, calls };
 }
 
-async function withRunner(fn) {
+async function withRunner(fn, { handOk = true } = {}) {
   const fake = fakeSpawn();
-  const r = createRunner({ root: '/lab', token: 'right', timeoutMs: 60_000, spawn: fake.spawn, kill: () => {}, env: { PATH: '/bin', MAKEFLAGS: 'w', HANDS: 'browser' } });
+  const hands = [];
+  const r = createRunner({
+    root: '/lab', token: 'right', timeoutMs: 60_000, spawn: fake.spawn, kill: () => {}, env: { PATH: '/bin', MAKEFLAGS: 'w', HANDS: 'browser' },
+    checkHand: async () => handOk, writeHand: (t) => hands.push(t),
+  });
   await new Promise((ok) => r.server.listen(0, '127.0.0.1', ok));
   const port = r.server.address().port;
-  const call = (method, path, headers = {}) =>
+  const call = (method, path, headers = {}, body) =>
     new Promise((ok, bad) => {
-      const req = request({ host: '127.0.0.1', port, method, path, headers: { host: `127.0.0.1:${port}`, ...headers } }, (res) => {
+      const req = request({ host: '127.0.0.1', port, method, path, headers: { host: `127.0.0.1:${port}`, ...(body ? { 'content-type': 'application/json' } : {}), ...headers } }, (res) => {
         let b = '';
         res.on('data', (d) => (b += d));
         res.on('end', () => ok({ status: res.statusCode, body: JSON.parse(b) }));
       });
       req.on('error', bad);
-      req.end();
+      req.end(body);
     });
   try {
-    await fn({ call, fake, auth: { authorization: 'Bearer right' } });
+    await fn({ call, fake, hands, auth: { authorization: 'Bearer right' } });
   } finally {
     r.server.close();
   }
@@ -74,3 +78,22 @@ test('only the four targets run, as make -C <root> <target>, one at a time', () 
 test('make flags never reach the run', () => {
   assert.deepEqual(childEnv({ MAKELEVEL: '1', MFLAGS: '-w', HOME: '/h' }), { HOME: '/h' });
 });
+
+test('no hand that lasts: 428, and make never starts (no CLI browser login)', () =>
+  withRunner(async ({ call, auth, fake }) => {
+    const r = await call('POST', '/run/tier2', auth);
+    assert.equal(r.status, 428);
+    assert.equal(r.body.needs_hand, true);
+    assert.equal(fake.calls.length, 0);
+  }, { handOk: false }));
+
+test('a fresh token from the console is written as the hand, then the run starts', () =>
+  withRunner(async ({ call, auth, fake, hands }) => {
+    // Synthetic, shaped like a Vault service token.
+    const fresh = 'hvs.' + 'x'.repeat(24);
+    assert.equal((await call('POST', '/run/tier2', auth, JSON.stringify({ hand: 'not-a-token' }))).status, 400);
+    assert.equal(hands.length, 0);
+    assert.equal((await call('POST', '/run/tier2', auth, JSON.stringify({ hand: fresh }))).status, 202);
+    assert.deepEqual(hands, [fresh]);
+    assert.deepEqual(fake.calls[0].args, ['-C', '/lab', 'tier2']);
+  }, { handOk: false }));
