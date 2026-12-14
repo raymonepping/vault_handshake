@@ -8,7 +8,7 @@
 #   2. Pull the arm64 image and check its architecture.
 #   3. Gate: a throwaway dev-mode container (vhs-upgrade_gate, no network,
 #      in memory) on the candidate must report the version and a licence
-#      that still lists Namespaces and Agentic IAM. GATE_ONLY=1 stops here,
+#      that still lists Namespaces, Control Groups and Sentinel. GATE_ONLY=1 stops here,
 #      so the gate can be proven without touching the lab.
 #   4. make backup.
 #   5. vault-1..3 one at a time: followers first, each must come back
@@ -87,13 +87,13 @@ gate() {
     echo "upgrade: the candidate reports $(jq -r '.[0].version' <<<"$info"), not $want" >&2
     return 1
   }
-  for f in Namespaces "Agentic IAM"; do
+  for f in Namespaces "Control Groups" Sentinel; do
     jq -e --arg f "$f" '.[1].data | (.autoloaded.features // .features // []) | index($f)' <<<"$info" >/dev/null || {
       echo "upgrade: the licence on $version does not list $f; this lab needs it" >&2
       return 1
     }
   done
-  echo "upgrade: gate passed: $want starts, the licence lists Namespaces and Agentic IAM"
+  echo "upgrade: gate passed: $want starts, the licence lists Namespaces, Control Groups and Sentinel"
 }
 rc=0
 gate || rc=$?

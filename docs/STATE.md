@@ -424,3 +424,22 @@ backend-design:security-discipline. Eleven findings, all fixed:
 
 Results: `make verify` 68 of 68 (154 s), `make test-ui` 15 of 15 (78 s),
 stage reset.
+
+### Round 2
+
+The four lenses again, over round 1's changes and the copied lifecycle
+scripts round 1 only grepped for identity names (a sweep for markers,
+`shortcut:` comments and identity concepts). Two findings, both fixed:
+
+12. The upgrade gate (`scripts/vault-upgrade.sh`) and `make
+    license-features` checked identity's licence features (Namespaces,
+    Agentic IAM): a licence without Agentic IAM would have blocked an
+    upgrade, one without Control Groups would have passed. Both now check
+    Namespaces, Control Groups and Sentinel; proven with `make upgrade
+    VERSION=2.2.2-ent GATE_ONLY=1` (gate passed, the throwaway container
+    removed, the lab untouched).
+13. `vault/policies/probe.hcl`'s header named identity's prompt and objects;
+    corrected.
+
+Results: `make verify` 68 of 68 (156 s), `make test-ui` 15 of 15 (78 s),
+stage reset.

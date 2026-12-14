@@ -1,13 +1,13 @@
-# vhs-probe: prompt 03's scratch probe (make probe). Minted by Ansible
+# vhs-probe: prompt 04's scratch probe (make probe). Minted by Ansible
 # (bootstrap) with a 4h TTL before root is revoked (docs/STATE.md). Everything
 # it may touch lives in a scratch namespace probe-<epoch>, deleted at the end
-# of every probe run, plus a scratch audit device and scratch audited headers.
+# of every probe run, plus a scratch audit device.
 # It has no path in handshake.
 
 path "sys/namespaces" { capabilities = ["list"] }
 path "sys/namespaces/probe-*" { capabilities = ["create", "read", "update", "delete"] }
-# Everything inside a scratch namespace (mounts, auth, policies, identity,
-# OAuth profiles, the Agent Registry, tokens, leases).
+# Everything inside a scratch namespace (auth mounts, identity, policies with
+# Control Groups, EGPs, the database mount, tokens, leases).
 path "probe-*" { capabilities = ["create", "read", "update", "delete", "list", "patch", "sudo"] }
 
 # Audit rules (scratch device and headers; sudo: Vault requires it).

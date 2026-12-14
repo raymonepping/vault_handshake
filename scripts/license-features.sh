@@ -15,7 +15,7 @@ features=$(jq -r '.data.autoloaded.features[]' <<<"$status")
 
 echo "cluster licence: expires $(jq -r '.data.autoloaded.expiration_time' <<<"$status" | cut -c1-10), Vault $version"
 case "$version" in *+ent*) ;; *)
-  echo "  NOT Enterprise: namespaces and Agentic IAM need it." >&2
+  echo "  NOT Enterprise: namespaces, Control Groups and Sentinel need it." >&2
   exit 1
   ;;
 esac
@@ -35,7 +35,8 @@ row() { # <area> <needs> [feature]: "edition" rows need Enterprise only
 }
 printf '  %-28s %-34s %s\n' AREA NEEDS LICENSED
 row "The whole lab (namespace)" "Namespaces" "Namespaces"
-row "Cases 3 to 8, 10 (agents)" "Agentic IAM" "Agentic IAM"
+row "Tiers 2 and 3 (the quorum)" "Control Groups" "Control Groups"
+row "No self-approval (the EGP)" "Sentinel" "Sentinel"
 echo
 echo "Feature names in the licence:"
 sed 's/^/  - /' <<<"$features"
