@@ -465,3 +465,17 @@ exists, every stack list names the five stacks. One finding, fixed:
 
 Results: `make verify` 68 of 68 (156 s), `make test-ui` 15 of 15 (79 s),
 stage reset.
+
+### Round 5
+
+The four lenses over round 4's change and the docs' claims against the
+measurements (probe case numbers in `docs/test-cases.md` and
+`docs/security-model.md`, check counts, timings). Zero to-dos: the loop
+ends here.
+
+Recorded decisions, not to-dos: the stage-hand client and the kept
+approver tokens (`docs/security-model.md`), the wrapping token as a bearer
+secret (R6c), Keycloak's internal HTTP listener (round 1, finding 11),
+Ansible's `FAILED - RETRYING` wording while a tier waits (prompt 06), the
+real browser login of `make login`, which needs a person at the Mac and
+was not run here.
