@@ -58,7 +58,7 @@ changed, and how Vault's audit log and PostgreSQL's own records were joined.
 An Engineer view shows the systems' own words; an Executive view says the
 same events in plain sentences.
 
-## The honest residual
+## The one refusal that does not hold
 
 A handshake Vault has approved is a bearer secret until it is used: whoever
 holds it can collect the credential once (R6c). The lab keeps it inside Sam's

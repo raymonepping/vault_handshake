@@ -363,7 +363,7 @@ What was built, deferred and learned per build prompt. Read this first.
   (trust boundaries, the residuals said out loud: the wrapping token as a
   bearer secret, the stage-hand client, kept approver tokens, cross-revoke of
   tier leases), `docs/ownership.md`, `CHANGELOG.md`, `CONTRIBUTING.md`;
-  `docs/STORY.md` final (the console, the honest residual, the corrected
+  `docs/STORY.md` final (the console, the one refusal that does not hold, the corrected
   claim: only the requester's run ever holds the approved credential).
   `.version` left at v0.0.0 for the user's call.
 - CI (`.github/workflows/ci.yml`): story-check, the console's unit tests
@@ -431,15 +431,15 @@ The four lenses again, over round 1's changes and the copied lifecycle
 scripts round 1 only grepped for identity names (a sweep for markers,
 `shortcut:` comments and identity concepts). Two findings, both fixed:
 
-12. The upgrade gate (`scripts/vault-upgrade.sh`) and `make
-    license-features` checked identity's licence features (Namespaces,
-    Agentic IAM): a licence without Agentic IAM would have blocked an
-    upgrade, one without Control Groups would have passed. Both now check
-    Namespaces, Control Groups and Sentinel; proven with `make upgrade
-    VERSION=2.2.2-ent GATE_ONLY=1` (gate passed, the throwaway container
-    removed, the lab untouched).
-13. `vault/policies/probe.hcl`'s header named identity's prompt and objects;
-    corrected.
+- Finding 12: The upgrade gate (`scripts/vault-upgrade.sh`) and `make
+  license-features` checked identity's licence features (Namespaces,
+  Agentic IAM): a licence without Agentic IAM would have blocked an
+  upgrade, one without Control Groups would have passed. Both now check
+  Namespaces, Control Groups and Sentinel; proven with `make upgrade
+  VERSION=2.2.2-ent GATE_ONLY=1` (gate passed, the throwaway container
+  removed, the lab untouched).
+- Finding 13: `vault/policies/probe.hcl`'s header named identity's prompt and objects;
+  corrected.
 
 Results: `make verify` 68 of 68 (156 s), `make test-ui` 15 of 15 (78 s),
 stage reset.
@@ -448,9 +448,9 @@ stage reset.
 
 The copied host checks, read in full. One finding, fixed:
 
-14. `make check` demanded a global `ansible-playbook` (this lab runs Ansible
-    from its own venv) and did not check for the Python 3.12 to 3.14 that
-    `make ansible-deps` needs. It now checks the Python instead.
+- Finding 14: `make check` demanded a global `ansible-playbook` (this lab runs Ansible
+  from its own venv) and did not check for the Python 3.12 to 3.14 that
+  `make ansible-deps` needs. It now checks the Python instead.
 
 Results: `make check` OK, `make verify` 68 of 68 (156 s), `make test-ui` 15
 of 15 (81 s), stage reset.
@@ -460,8 +460,8 @@ of 15 (81 s), stage reset.
 The wiring and the docs against the code: every `make` target's script
 exists, every stack list names the five stacks. One finding, fixed:
 
-15. README and CHANGELOG said the rehearsal has 36 checks; round 1 added
-    one. Measured: 37 of 37 in 58 s. Both corrected.
+- Finding 15: README and CHANGELOG said the rehearsal has 36 checks; round 1 added
+  one. Measured: 37 of 37 in 58 s. Both corrected.
 
 Results: `make verify` 68 of 68 (156 s), `make test-ui` 15 of 15 (79 s),
 stage reset.

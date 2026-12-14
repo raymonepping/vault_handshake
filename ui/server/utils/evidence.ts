@@ -26,7 +26,6 @@ export function auditFor(lease?: string): AuditEntry[] {
           path: l.request.path,
           lease_id: l.response?.secret?.lease_id,
           person: personOf(l.auth?.display_name)?.person,
-          approved: l.response?.data?.approved,
         });
       } catch {
         /* a partial line at the end of a file */

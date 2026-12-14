@@ -3,12 +3,11 @@
      held request waits: no user exists until the unwrap (probe Q4). -->
 <script setup lang="ts">
 const props = defineProps<{
-  ghost: { username: string; group: string; sessions: number; lease: { ttl: number; expire_time: string } | null } | null;
+  ghost: { username: string; group: string; sessions: number; lease: { ttl: number; total: number; expire_time: string } | null } | null;
   tier: number;
   status: string | null;
 }>();
-const MAX = 300; // VHS_CRED_TTL: a tier credential's default lifetime
-const pct = computed(() => (props.ghost?.lease ? Math.max(0, Math.min(100, (props.ghost.lease.ttl / MAX) * 100)) : 0));
+const pct = computed(() => (props.ghost?.lease ? Math.max(0, Math.min(100, (props.ghost.lease.ttl / props.ghost.lease.total) * 100)) : 0));
 </script>
 
 <template>
@@ -19,7 +18,7 @@ const pct = computed(() => (props.ghost?.lease ? Math.max(0, Math.min(100, (prop
       <p class="muted">
         Member of <code class="hs-mono">{{ ghost.group }}</code>, {{ ghost.sessions }} open {{ ghost.sessions === 1 ? 'session' : 'sessions' }}.
       </p>
-      <div v-if="ghost.lease" class="bar" role="meter" :aria-valuenow="ghost.lease.ttl" aria-valuemin="0" :aria-valuemax="MAX" aria-label="Lease time left in seconds">
+      <div v-if="ghost.lease" class="bar" role="meter" :aria-valuenow="ghost.lease.ttl" aria-valuemin="0" :aria-valuemax="ghost.lease.total" aria-label="Lease time left in seconds">
         <span :style="{ transform: `scaleX(${pct / 100})` }" />
       </div>
       <p v-if="ghost.lease" class="muted hs-num">{{ ghost.lease.ttl }} s left on the lease</p>

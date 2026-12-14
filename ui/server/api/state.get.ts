@@ -29,11 +29,13 @@ export default defineEventHandler(async (event) => {
     blastError = (e as Error).message;
   }
 
-  let lease: { ttl: number; expire_time: string } | null = null;
+  let lease: { ttl: number; total: number; expire_time: string } | null = null;
   const active = runs.filter((r) => r!.tier === tier.tier && r!.lease_id && ['issued', 'changed'].includes(r!.status)).at(-1);
   if (active?.lease_id) {
     const a = await vault.call(consoleToken(), 'PUT', 'sys/leases/lookup', { lease_id: active.lease_id }).catch(() => null);
-    if (a?.status === 200) lease = { ttl: a.body.data.ttl, expire_time: a.body.data.expire_time };
+    // total: the lease's full length as Vault issued it (the run file), so the
+    // bar needs no copy of VHS_CRED_TTL.
+    if (a?.status === 200) lease = { ttl: a.body.data.ttl, total: Number(active.lease_seconds) || a.body.data.ttl, expire_time: a.body.data.expire_time };
   }
 
   const rf = listRunFiles().filter((f) => f.name.startsWith('rf-')).at(-1);

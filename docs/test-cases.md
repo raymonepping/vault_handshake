@@ -41,10 +41,10 @@ the contract `make rehearsal` asserts. The probe row behind each line is in
 | R6c | The wrapping token used as its own `X-Vault-Token` | **200**: a wrapping token is a bearer secret for its TTL | none: possession | P37 |
 | R7 | Sam (not an approver) authorizes his own tier 3 request | 403 `permission denied` | Vault policy | P29 |
 
-R6c is what the lab shows honestly: whoever holds an approved wrapping token
+The lab shows R6c on purpose: whoever holds an approved wrapping token
 can collect the credential once. The protection is that only Sam's Ansible
 run ever holds it (memory, `no_log`), approvers and the console get only the
-accessor, and the run collects it the moment the quorum is reached.
+accessor, and the run collects it within about two seconds of the quorum.
 
 ## More measured edges
 

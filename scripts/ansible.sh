@@ -40,17 +40,13 @@ jq -n \
   --argjson nodes "$(for n in vault-1 vault-2 vault-3; do jq -n --arg n "$n" --arg a "https://127.0.0.1:$(vault_port_of "$n")" '{($n): $a}'; done | jq -s add)" \
   --arg web "https://localhost:$(vhs_conf VHS_PORT_WEB)" \
   --arg namespace "$(vhs_conf VHS_NAMESPACE)" \
-  --argjson session_idle "$(vhs_conf VHS_SESSION_IDLE)" \
   --argjson quorum_ttl "$(vhs_conf VHS_QUORUM_TTL)" \
-  --argjson cred_ttl "$(vhs_conf VHS_CRED_TTL)" \
   --arg keycloak "https://keycloak.localhost:$(vhs_conf VHS_PORT_KEYCLOAK)" \
   --argjson pg_port "$(vhs_conf VHS_PORT_POSTGRES)" \
-  --arg hands "${HANDS:-browser}" \
   '{vhs_root: $root, vhs_tokens_dir: $tokens, vhs_state_dir: $state, vhs_ca: $ca,
     vhs_seal_addr: $seal, vhs_node_addrs: $nodes, vhs_cluster_addr: $nodes["vault-1"],
     vhs_web_url: $web, vhs_namespace: $namespace,
-    vhs_session_idle: $session_idle, vhs_quorum_ttl: $quorum_ttl, vhs_cred_ttl: $cred_ttl,
-    vhs_keycloak_url: $keycloak, vhs_pg_port: $pg_port, vhs_hands: $hands}' >"$BUILD_DIR/ansible-vars.json"
+    vhs_quorum_ttl: $quorum_ttl, vhs_keycloak_url: $keycloak, vhs_pg_port: $pg_port}' >"$BUILD_DIR/ansible-vars.json"
 
 # A user-run make root-regen leaves a root token file; bootstrap phases may
 # use it (never revoke it: make root-revoke does) to re-apply a policy change.

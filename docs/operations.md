@@ -7,7 +7,7 @@ Every operation is a `make` target; `make help` lists them all.
 | Situation | Command |
 | --- | --- |
 | Never built | `make env-init`, set `VAULT_LICENSE`, `make license gen-certs ansible-deps lab` |
-| Daily start, or the Lab Index's Start | `make up` (about four minutes from stopped; Keycloak's cold start is most of it) |
+| Daily start, or the Lab Index's Start | `make up` (one to four minutes from stopped; Keycloak's cold start is the long part) |
 | Stop, keeping everything | `make down` |
 | Before a talk | `make show-ready` (up, a fresh stage, `make verify`, about three minutes) |
 | After the Mac slept | `make clock-sync` (logins fail with `permission denied` when the VM clock lags) |

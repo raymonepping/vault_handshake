@@ -49,7 +49,7 @@ policy (`make boundary`).
   request expires, because revoking an approver's token deletes the
   approval.
 - **A requester can revoke another requester's tier lease** (the revoke paths
-  are per tier role, not per owner): sabotage, not escalation.
+  are per tier role, not per owner). That allows sabotage but no escalation.
 - **Keycloak's plain HTTP listener** (`keycloak:8080`, for its healthcheck
   and kcadm) is reachable from any container on `vhs-internal`, and it still
   processes a password grant although the realm says `sslRequired=ALL`

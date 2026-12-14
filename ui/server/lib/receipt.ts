@@ -21,6 +21,7 @@ export interface RunFile {
   accessor?: string;
   username?: string;
   lease_id?: string;
+  lease_seconds?: number;
   before?: Record<string, unknown>;
   after?: Record<string, unknown>;
   refusals?: { id: string; layer: string; answer: string }[];
@@ -33,7 +34,6 @@ export interface AuditEntry {
   path: string;
   lease_id?: string;
   person?: string;
-  approved?: boolean;
 }
 
 export interface PgSession {
