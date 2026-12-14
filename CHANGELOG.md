@@ -20,5 +20,5 @@ on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 - The console: a live swimlane from the audit and PostgreSQL logs, approver
   seats through Keycloak's own login, the ghost credential, the blast radius,
   the refusals and a receipt joined from three sources.
-- `make probe` (73 measured cases), `make rehearsal` (36), `make verify` (68),
+- `make probe` (73 measured cases), `make rehearsal` (37), `make verify` (68),
   `make test-ui` (Playwright and axe), the Lab Index's Stop and Start.

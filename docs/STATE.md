@@ -454,3 +454,14 @@ The copied host checks, read in full. One finding, fixed:
 
 Results: `make check` OK, `make verify` 68 of 68 (156 s), `make test-ui` 15
 of 15 (81 s), stage reset.
+
+### Round 4
+
+The wiring and the docs against the code: every `make` target's script
+exists, every stack list names the five stacks. One finding, fixed:
+
+15. README and CHANGELOG said the rehearsal has 36 checks; round 1 added
+    one. Measured: 37 of 37 in 58 s. Both corrected.
+
+Results: `make verify` 68 of 68 (156 s), `make test-ui` 15 of 15 (79 s),
+stage reset.
