@@ -1,0 +1,12 @@
+# record: merge handshake_update into the run record and write it (non-secret:
+# accessor, lease id, username, timestamps, rows; never a token or password).
+- name: Record the run ({{ handshake_update.status | default(handshake_run.status) }})
+  ansible.builtin.set_fact:
+    handshake_run: "{{ handshake_run | combine(handshake_update, recursive=true) }}"
+
+- name: Write the run file
+  ansible.builtin.copy:
+    dest: "{{ handshake_runs_dir }}/{{ handshake_run.run }}.json"
+    content: "{{ handshake_run | to_nice_json }}\n"
+    mode: "0644"
+  changed_when: false

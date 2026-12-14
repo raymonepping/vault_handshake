@@ -1,0 +1,4 @@
+platform_ns: "{{ vhs_cluster_addr }}/v1/{{ vhs_namespace }}"
+platform_token: "{{ lookup('ansible.builtin.file', vhs_tokens_dir + '/ansible-platform') }}"
+# Written after a successful rotate-root; the bootstrap password is dead from then on.
+platform_rotated_marker: "{{ vhs_root }}/.secrets/data/rotated"

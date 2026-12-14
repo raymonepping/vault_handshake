@@ -1,0 +1,332 @@
+# make refusals: every refused handshake that Vault decides (R3 to R7;
+# R1 and R2 are PostgreSQL's and run inside make tier1), each asserted
+# against docs/test-cases.md (ansible/roles/handshake/tasks/step.yml) and
+# written to .build/runs/rf-<time>.json for the console. Sam acts with his
+# own hand (.secrets/hands/sam); Alice, Bob and Carol through the lab-only
+# stage-hand client (a shortcut, labelled). Every credential collected on
+# the way is revoked at once.
+- name: Refused handshakes
+  hosts: localhost
+  gather_facts: false
+  vars:
+    tier: 2
+  tasks:
+    - name: Load the role's defaults (story, paths)
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: noop
+        public: true
+
+    - name: Sam's hand
+      ansible.builtin.set_fact:
+        handshake_tok:
+          sam: "{{ lookup('ansible.builtin.file', vhs_root + '/.secrets/hands/sam') }}"
+      no_log: true
+
+    - name: Alice, Bob and Carol sign in
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: person
+      loop: [alice, bob, carol]
+      loop_control:
+        loop_var: who
+
+    - name: "R3: Sam reads a credential his policy does not name"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R3: Sam reads a credential his policy does not name"
+        handshake_as: "sam"
+        handshake_method: "GET"
+        handshake_path: "database/creds/observer"
+        handshake_expect:
+          status: 403
+          error: "permission denied"
+        handshake_refusal:
+          id: "R3"
+          layer: "vault-policy"
+    - name: "R4: Sam asks for the tier 2 credential"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R4: Sam asks for the tier 2 credential"
+        handshake_as: "sam"
+        handshake_method: "GET"
+        handshake_path: "database/creds/tier2-fares"
+        handshake_expect:
+          status: 200
+    - name: "R4: Sam unwraps before anyone approved"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R4: Sam unwraps before anyone approved"
+        handshake_as: "sam"
+        handshake_method: "POST"
+        handshake_path: "sys/wrapping/unwrap"
+        handshake_payload:
+          token: "{{ handshake_wrap }}"
+        handshake_expect:
+          status: 400
+          error: "further authorization"
+        handshake_refusal:
+          id: "R4"
+          layer: "missing-approval"
+    - name: "R6a: Alice approves, so the replay can be shown"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R6a: Alice approves, so the replay can be shown"
+        handshake_as: "alice"
+        handshake_method: "POST"
+        handshake_path: "sys/control-group/authorize"
+        handshake_payload:
+          accessor: "{{ handshake_acc }}"
+        handshake_expect:
+          status: 200
+          approved: true
+    - name: "R6a: Sam collects after Alice's yes"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R6a: Sam collects after Alice's yes"
+        handshake_as: "sam"
+        handshake_method: "POST"
+        handshake_path: "sys/wrapping/unwrap"
+        handshake_payload:
+          token: "{{ handshake_wrap }}"
+        handshake_expect:
+          status: 200
+    - name: "R6a: Sam gives the credential back"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R6a: Sam gives the credential back"
+        handshake_as: "sam"
+        handshake_method: "PUT"
+        handshake_path: "sys/leases/revoke/{{ handshake_call.lease_id }}"
+        handshake_expect:
+          status: 204
+    - name: "R6a: Sam replays the same handshake"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R6a: Sam replays the same handshake"
+        handshake_as: "sam"
+        handshake_method: "POST"
+        handshake_path: "sys/wrapping/unwrap"
+        handshake_payload:
+          token: "{{ handshake_wrap }}"
+        handshake_expect:
+          status: 400
+          error: "not valid or does not exist"
+        handshake_refusal:
+          id: "R6a"
+          layer: "vault-wrapping"
+    - name: "R6b: Sam asks for the tier 2 credential again"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R6b: Sam asks for the tier 2 credential again"
+        handshake_as: "sam"
+        handshake_method: "GET"
+        handshake_path: "database/creds/tier2-fares"
+        handshake_expect:
+          status: 200
+    - name: "R6b: Alice approves"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R6b: Alice approves"
+        handshake_as: "alice"
+        handshake_method: "POST"
+        handshake_path: "sys/control-group/authorize"
+        handshake_payload:
+          accessor: "{{ handshake_acc }}"
+        handshake_expect:
+          status: 200
+          approved: true
+    - name: "R6b: Bob, an approver, unwraps Sam's approved handshake with his own token"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R6b: Bob, an approver, unwraps Sam's approved handshake with his own token"
+        handshake_as: "bob"
+        handshake_method: "POST"
+        handshake_path: "sys/wrapping/unwrap"
+        handshake_payload:
+          token: "{{ handshake_wrap }}"
+        handshake_expect:
+          status: 403
+          error: "permission denied"
+        handshake_refusal:
+          id: "R6b"
+          layer: "vault-policy"
+    - name: "R6c: whoever holds the wrapping token unwraps it with no token of their own"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R6c: whoever holds the wrapping token unwraps it with no token of their own"
+        handshake_bare_token: "{{ handshake_wrap }}"
+        handshake_method: "POST"
+        handshake_path: "sys/wrapping/unwrap"
+        handshake_expect:
+          status: 200
+        handshake_refusal:
+          id: "R6c"
+          layer: "none: possession"
+          answer: "collected: a wrapping token is a bearer secret until it is used; only the requester's run ever holds it"
+    - name: "R6c: the collected credential goes back at once"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R6c: the collected credential goes back at once"
+        handshake_as: "sam"
+        handshake_method: "PUT"
+        handshake_path: "sys/leases/revoke/{{ handshake_call.lease_id }}"
+        handshake_expect:
+          status: 204
+    - name: "R5: Carol asks for the tier 2 credential"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R5: Carol asks for the tier 2 credential"
+        handshake_as: "carol"
+        handshake_method: "GET"
+        handshake_path: "database/creds/tier2-fares"
+        handshake_expect:
+          status: 200
+    - name: "R5: Carol approves her own request"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R5: Carol approves her own request"
+        handshake_as: "carol"
+        handshake_method: "POST"
+        handshake_path: "sys/control-group/authorize"
+        handshake_payload:
+          accessor: "{{ handshake_acc }}"
+        handshake_expect:
+          status: 200
+          approved: false
+    - name: "R5: Carol unwraps after only her own yes"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R5: Carol unwraps after only her own yes"
+        handshake_as: "carol"
+        handshake_method: "POST"
+        handshake_path: "sys/wrapping/unwrap"
+        handshake_payload:
+          token: "{{ handshake_wrap }}"
+        handshake_expect:
+          status: 400
+          error: "further authorization"
+        handshake_refusal:
+          id: "R5"
+          layer: "egp"
+          answer: "approved=false on her own yes; unwrap: Request needs further authorization"
+    - name: "R5: Alice approves Carol's request"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R5: Alice approves Carol's request"
+        handshake_as: "alice"
+        handshake_method: "POST"
+        handshake_path: "sys/control-group/authorize"
+        handshake_payload:
+          accessor: "{{ handshake_acc }}"
+        handshake_expect:
+          status: 200
+          approved: true
+    - name: "R5: Carol collects after Alice's yes"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R5: Carol collects after Alice's yes"
+        handshake_as: "carol"
+        handshake_method: "POST"
+        handshake_path: "sys/wrapping/unwrap"
+        handshake_payload:
+          token: "{{ handshake_wrap }}"
+        handshake_expect:
+          status: 200
+    - name: "R5: Carol gives the credential back"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R5: Carol gives the credential back"
+        handshake_as: "carol"
+        handshake_method: "PUT"
+        handshake_path: "sys/leases/revoke/{{ handshake_call.lease_id }}"
+        handshake_expect:
+          status: 204
+    - name: "R7: Sam asks for the tier 3 credential"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R7: Sam asks for the tier 3 credential"
+        handshake_as: "sam"
+        handshake_method: "GET"
+        handshake_path: "database/creds/tier3-payout"
+        handshake_expect:
+          status: 200
+    - name: "R7: Sam, outside crown-keepers, approves his own tier 3 request"
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: step
+      vars:
+        handshake_label: "R7: Sam, outside crown-keepers, approves his own tier 3 request"
+        handshake_as: "sam"
+        handshake_method: "POST"
+        handshake_path: "sys/control-group/authorize"
+        handshake_payload:
+          accessor: "{{ handshake_acc }}"
+        handshake_expect:
+          status: 403
+          error: "permission denied"
+        handshake_refusal:
+          id: "R7"
+          layer: "vault-policy"
+    # The held tier 3 request is left to expire (Vault has no cancel); it
+    # never had a credential (probe Q4).
+
+    - name: Sign the approvers out (no request of theirs is pending)
+      ansible.builtin.include_role:
+        name: handshake
+        tasks_from: vault
+      vars:
+        handshake_label: Sign out
+        handshake_as: "{{ who }}"
+        handshake_path: auth/token/revoke-self
+      loop: [alice, bob, carol]
+      loop_control:
+        loop_var: who
+
+    - name: The record for the console
+      ansible.builtin.copy:
+        dest: "{{ handshake_runs_dir }}/rf-{{ lookup('ansible.builtin.pipe', 'date -u +%Y%m%d%H%M%S') }}.json"
+        content: "{{ {'kind': 'refusals', 'at': lookup('ansible.builtin.pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ'), 'refusals': handshake_found} | to_nice_json }}\n"
+        mode: "0644"
+
+    - name: Refused handshakes, and the layer that said no
+      ansible.builtin.debug:
+        msg: "{{ handshake_found | map(attribute='id') | zip(handshake_found | map(attribute='layer')) | map('join', ': ') | list }}"

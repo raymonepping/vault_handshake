@@ -1,0 +1,78 @@
+# Security model
+
+What each part may do, what it holds, and what the lab only illustrates.
+Every claim here is checked by `make boundary`, `make rehearsal` or
+`make probe`; the probe's answers are in `docs/capabilities.md`.
+
+## Trust boundaries
+
+| Party | Authenticates with | May | May not |
+| --- | --- | --- | --- |
+| A person (Sam, Carol) | Keycloak, federated from OpenLDAP; Vault `oidc/` (browser) or `jwt/` | tier 1 directly; ask for tiers 2 and 3; collect their own approved request; revoke their own tier leases | the observer credential; approve (Sam); any policy, mount or role |
+| An approver (Alice, Bob, Carol) | Keycloak through the console's seat, Vault `jwt/` | `sys/control-group/authorize` and `request` | any credential; unwrap (403: the login roles drop Vault's `default` policy) |
+| Ansible on the Mac | the person's own token file (`.secrets/hands/<person>`) | what that person may | anything with a token of its own during a tier |
+| Ansible, setup phases | scoped tokens `ansible-seal`, `ansible-platform` | init, unseal, root rotation, the console token, revoke the tier leases on reset | read a credential, approve, unwrap, write a policy |
+| Terraform | scoped tokens `tf-seal`, `tf-platform` | declare mounts, roles, policies, the EGP, identity | use any of it |
+| The console | its own token `hs-console`; Vault-issued PostgreSQL user `observer` | look up requests and leases, read the eight tables | a tier credential, authorize, unwrap, revoke |
+| Vault | | every decision and the audit record | |
+
+No root token is valid after bootstrap. No tool token can rewrite its own
+policy (`make boundary`).
+
+## The handshake's own guarantees
+
+- **Quorum:** a Control Group factor names an internal group; Vault counts
+  distinct entities. One person approving twice counts once.
+- **No self-approval:** the EGP `hs-no-self-approval` (hard-mandatory) counts
+  only approvals from someone other than the requester, and needs as many of
+  those as the tier's quorum. Without it, a requester in the approver group
+  could approve their own request (measured).
+- **Only the requester collects:** approvers and the console cannot unwrap.
+- **Twice enforced:** each tier's database user joins one group role with
+  `SELECT, UPDATE` on one table; tables belong to a `NOLOGIN` owner, so a
+  tier user cannot drop or alter them.
+- **Short-lived:** tier credentials live 5 minutes at most by default;
+  revocation ends the user's sessions and drops the user.
+
+## Residuals, said out loud
+
+- **A wrapping token is a bearer secret.** Whoever holds an approved wrapping
+  token can collect the credential once, even with no Vault token of their
+  own (refusal R6c, probe P37). The protection is that it never leaves the
+  requester's Ansible run: it is held in memory under `no_log`; the run file,
+  the console and the approvers only ever see the accessor.
+- **The stage-hand client** (`handshake-stagehand`, direct grants) exists for
+  `make rehearsal`, `make approve` and `HANDS=stagehand`. It is lab-only;
+  a production realm would not have it.
+- **Approver tokens are kept** server side by the console (and in
+  `.secrets/approvals/` by `make approve`) until the run collects or the
+  request expires, because revoking an approver's token deletes the
+  approval.
+- **A requester can revoke another requester's tier lease** (the revoke paths
+  are per tier role, not per owner): sabotage, not escalation.
+- **The approver decides alone.** The lab proves that the right people said
+  yes, not that the change was a good idea.
+
+## Where the secrets are
+
+All under `.secrets/` (0600 files, 0700 directories), never committed, never
+printed: the licence, the lab CA key, init files (no root token), seal and
+scoped tokens, the console token, people's and service passwords
+(`identity/`), Keycloak client secrets, Sam's hand, kept approvals, Terraform
+state. The database bootstrap password is sent to Vault write-only and then
+rotated away; the `vault-cli` client secret reaches Vault write-only too.
+`make secret-scan` looks for every one of these values in state, `.build/`
+and the container logs.
+
+## What is synthetic
+
+Marigold Ferries, its people, routes, fares, passengers and the payout
+account strings (`XX00 LAB0 ...`) are invented. Test fixtures are derived
+from the lab's own logs with every HMAC and lease id replaced.
+
+## Transport
+
+Every Vault listener, Keycloak, PostgreSQL and the console use TLS with the
+lab CA (`make gen-certs`). The console sets a CSP without `unsafe-inline`
+scripts, HSTS, `frame-ancestors 'none'`, and refuses cross-site writes.
+Ports are published on 127.0.0.1 only.

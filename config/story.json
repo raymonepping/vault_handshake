@@ -1,0 +1,53 @@
+{
+  "company": "Marigold Ferries",
+  "note": "Fictional company, people and values, invented for the lab.",
+  "database": { "name": "marigold", "schema": "ops" },
+  "tables": ["feature_flags", "fares", "payout_accounts", "bookings", "passengers", "vessels", "crew_roster", "change_log"],
+  "groups": {
+    "engineers": "Ask for a change",
+    "change-approvers": "Approve a tier 2 change (1 of 3)",
+    "crown-keepers": "Approve a tier 3 change (2 of 3)"
+  },
+  "people": {
+    "sam": { "name": "Sam Okafor", "groups": ["engineers"], "role": "requester" },
+    "alice": { "name": "Alice Moreau", "groups": ["change-approvers", "crown-keepers"], "role": "approver" },
+    "bob": { "name": "Bob Lindqvist", "groups": ["change-approvers", "crown-keepers"], "role": "approver" },
+    "carol": { "name": "Carol Mendes", "groups": ["engineers", "change-approvers", "crown-keepers"], "role": "approver who also asks" }
+  },
+  "requester": "sam",
+  "tiers": [
+    {
+      "tier": 1, "id": "fist-bump", "name": "Fist bump",
+      "mechanism": "identity", "approver_group": null, "approvals": 0,
+      "db_role": "tier1-flags", "table": "feature_flags",
+      "key": { "column": "flag", "value": "online_checkin" },
+      "column": "enabled", "before": false, "after": true,
+      "says": "Sam is an engineer. That is enough to flip a feature flag."
+    },
+    {
+      "tier": 2, "id": "handshake", "name": "Handshake",
+      "mechanism": "control-group", "approver_group": "change-approvers", "approvals": 1,
+      "db_role": "tier2-fares", "table": "fares",
+      "key": { "column": "route", "value": "HARBOUR-ISLAND" },
+      "column": "price_eur", "before": "12.50", "after": "13.75",
+      "says": "A fare change needs one yes from a change approver."
+    },
+    {
+      "tier": 3, "id": "secret-handshake", "name": "Secret handshake",
+      "mechanism": "control-group", "approver_group": "crown-keepers", "approvals": 2,
+      "db_role": "tier3-payout", "table": "payout_accounts",
+      "key": { "column": "holder", "value": "Marigold Ferries Ltd" },
+      "column": "account", "before": "XX00 LAB0 0000 0000 01", "after": "XX00 LAB0 0000 0000 02",
+      "says": "Replacing where the money goes needs two pairs of eyes."
+    }
+  ],
+  "refusals": [
+    { "id": "R1", "layer": "postgres-grant", "as": "sam", "tier": 1, "what": "The tier 1 credential updates a fare" },
+    { "id": "R2", "layer": "postgres-grant", "as": "sam", "tier": 1, "what": "The tier 1 credential drops the feature_flags table" },
+    { "id": "R3", "layer": "vault-policy", "as": "sam", "tier": null, "what": "Sam asks for the observer credential his policy does not name" },
+    { "id": "R4", "layer": "missing-approval", "as": "sam", "tier": 2, "what": "Sam collects a held credential before anyone approved" },
+    { "id": "R5", "layer": "egp", "as": "carol", "tier": 2, "what": "Carol approves her own request" },
+    { "id": "R6", "layer": "vault-wrapping", "as": "alice", "tier": 2, "what": "An intercepted handshake: replayed, and collected by someone else" },
+    { "id": "R7", "layer": "missing-approval", "as": "sam", "tier": 3, "what": "Sam, outside crown-keepers, approves his own request" }
+  ]
+}

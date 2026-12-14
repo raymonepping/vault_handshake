@@ -1,0 +1,8 @@
+# Phase 12 (ansible platform): rotate the database connection's password away,
+# so only Vault knows it (D8), and mint the console's token (D14) into
+# .secrets/vault/tokens/console. With the ansible-platform token.
+- name: The database root and the console token
+  hosts: localhost
+  gather_facts: false
+  roles:
+    - platform

@@ -1,0 +1,27 @@
+# sweep: the approvers' tokens kept for this run (scripts/approve.sh keeps
+# them, because revoking one deletes its approval) are revoked once the
+# credential has been collected, then their files removed.
+- name: Kept approver tokens for this run
+  ansible.builtin.find:
+    paths: "{{ handshake_approvals_dir }}/{{ handshake_run.run }}"
+    file_type: file
+  register: handshake_kept
+
+- name: Revoke each kept token (revoke-self, its own token)
+  ansible.builtin.uri:
+    url: "{{ handshake_vault_addr }}/v1/{{ vhs_namespace }}/auth/token/revoke-self"
+    ca_path: "{{ vhs_ca }}"
+    method: POST
+    headers: { X-Vault-Token: "{{ lookup('ansible.builtin.file', item.path) }}" }
+    status_code: [204, 403]
+  loop: "{{ handshake_kept.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  changed_when: true
+  no_log: true
+
+- name: Remove the kept tokens
+  ansible.builtin.file:
+    path: "{{ handshake_approvals_dir }}/{{ handshake_run.run }}"
+    state: absent
+  when: handshake_kept.files | length > 0

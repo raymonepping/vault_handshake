@@ -1,0 +1,10 @@
+# data: idempotent; a second run reports changed=0.
+
+# The schema, as the postgres OS user over the local socket. The last two
+# statements print how many rows they inserted (0 and 0 on a second run).
+- name: Schema ops, its roles, the change-log trigger and the synthetic rows
+  ansible.builtin.command:
+    argv: [podman, exec, -i, -u, postgres, vhs-postgres, psql, -d, marigold, -v, ON_ERROR_STOP=1, -Atq]
+    stdin: "{{ lookup('ansible.builtin.file', vhs_root + '/ansible/roles/data/files/schema.sql') }}"
+  register: data_schema
+  changed_when: data_schema.stdout_lines | map('int') | sum > 0

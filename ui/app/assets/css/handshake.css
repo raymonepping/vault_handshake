@@ -1,0 +1,31 @@
+/* handshake.css: the Handshake console's own layer over Vault daylight glass
+ * (main.css). Colour carries meaning (D19), every one a token from main.css,
+ * each AA as text on its own 12% tint (main.css's contract):
+ *   human decision  gold   --vg-governance   (a person signed in, asked, approved)
+ *   machine action  blue   --vg-action-primary (Vault, Ansible, PostgreSQL doing it)
+ *   refusal         red    --vg-critical
+ *   done            green  --vg-healthy
+ */
+:root {
+  --hs-human: var(--vg-governance);
+  --hs-machine: var(--vg-action-primary);
+  --hs-refusal: var(--vg-critical);
+  --hs-done: var(--vg-healthy);
+}
+
+.hs-kind { border: 1px solid; border-radius: 8px; }
+.hs-kind--human   { color: var(--hs-human);   background: color-mix(in srgb, var(--vg-hue-amber) 12%, transparent); border-color: color-mix(in srgb, var(--vg-hue-amber) 35%, transparent); }
+.hs-kind--machine { color: var(--hs-machine); background: color-mix(in srgb, var(--vg-hue-blue) 10%, transparent);  border-color: color-mix(in srgb, var(--vg-hue-blue) 30%, transparent); }
+.hs-kind--refusal { color: var(--hs-refusal); background: color-mix(in srgb, var(--vg-hue-red) 10%, transparent);   border-color: color-mix(in srgb, var(--vg-hue-red) 32%, transparent); }
+.hs-kind--done    { color: var(--hs-done);    background: color-mix(in srgb, var(--vg-hue-green) 10%, transparent); border-color: color-mix(in srgb, var(--vg-hue-green) 30%, transparent); }
+
+.hs-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 13px; color: var(--vg-text-secondary); }
+.hs-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.hs-swatch { width: 12px; height: 12px; border-radius: 4px; border: 1px solid; }
+
+.hs-mono { font-family: var(--font-mono); font-size: 0.92em; }
+.hs-num { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

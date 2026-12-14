@@ -1,0 +1,195 @@
+# handshake: Ansible reaches out its hand for the requester (D16). Request the
+# tier's credential with the requester's own token, wait for the quorum when
+# Vault holds it, collect it, make the one change, show what it cannot do
+# (tier 1), give it back, and leave a run file the console turns into a
+# receipt. The wrapping token and the password stay in memory (no_log).
+
+- name: A run id and the start of the record
+  ansible.builtin.set_fact:
+    handshake_run:
+      run: "hs-{{ lookup('ansible.builtin.pipe', 'date -u +%Y%m%d%H%M%S') }}-{{ lookup('ansible.builtin.pipe', 'openssl rand -hex 2') }}"
+      tier: "{{ handshake_tier.tier }}"
+      name: "{{ handshake_tier.name }}"
+      requester: "{{ handshake_requester }}"
+      db_role: "{{ handshake_tier.db_role }}"
+      table: "{{ handshake_tier.table }}"
+      approver_group: "{{ handshake_tier.approver_group }}"
+      approvals_needed: "{{ handshake_tier.approvals }}"
+      status: requesting
+      at: { requested: "{{ lookup('ansible.builtin.pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}" }
+
+- name: The runs directory
+  ansible.builtin.file:
+    path: "{{ handshake_runs_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: The hand
+  module_defaults:
+    group/community.hashi_vault.vault:
+      url: "{{ handshake_vault_addr }}"
+      ca_cert: "{{ vhs_ca }}"
+      namespace: "{{ vhs_namespace }}"
+      auth_method: token
+      token_file: "{{ handshake_token_file }}"
+      token_validate: true
+  block:
+    - name: Whose hand Ansible holds
+      community.hashi_vault.vault_read:
+        path: auth/token/lookup-self
+      register: handshake_self
+      no_log: true
+
+    - name: "Reach out for the credential: {{ handshake_tier.db_role }}"
+      ansible.builtin.debug:
+        msg: >-
+          {{ handshake_requester }} ({{ handshake_self.data.data.display_name }}, entity {{ handshake_self.data.data.entity_id[:8] }})
+          asks Vault for database/creds/{{ handshake_tier.db_role }}: {{ handshake_tier.says }}
+
+    - name: Record the hand
+      ansible.builtin.include_tasks: record.yml
+      vars:
+        handshake_update: { run_entity: "{{ handshake_self.data.data.entity_id }}", door: "{{ handshake_self.data.data.path.split('/')[1] }}" }
+
+    - name: Ask Vault for the credential
+      community.hashi_vault.vault_read:
+        path: "database/creds/{{ handshake_tier.db_role }}"
+      register: handshake_req
+      no_log: true
+
+    - name: Held by Vault (a Control Group)
+      when: handshake_req.data.wrap_info is not none
+      block:
+        - name: Record the held request (the accessor only)
+          ansible.builtin.include_tasks: record.yml
+          vars:
+            handshake_update:
+              status: held
+              accessor: "{{ handshake_req.data.wrap_info.accessor }}"
+              at: { held: "{{ lookup('ansible.builtin.pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}" }
+
+        - name: Vault holds the handshake
+          ansible.builtin.debug:
+            msg: >-
+              Held: {{ handshake_tier.approvals }} of the {{ handshake_tier.approver_group }} must say yes.
+              Run {{ handshake_run.run }}. Approve in the console ({{ vhs_web_url }}/) or:
+              make approve AS=<person> RUN={{ handshake_run.run }}
+
+        - name: Wait for the quorum (Vault's answer, every 2 s, until its TTL)
+          community.hashi_vault.vault_write:
+            path: sys/control-group/request
+            data: { accessor: "{{ handshake_req.data.wrap_info.accessor }}" }
+          register: handshake_wait
+          until: handshake_wait.data.data.approved | default(false)
+          retries: "{{ (vhs_quorum_ttl | int) // 2 }}"
+          delay: 2
+
+        - name: Record the approvals
+          ansible.builtin.include_tasks: record.yml
+          vars:
+            handshake_update:
+              status: approved
+              approvers: "{{ handshake_wait.data.data.authorizations | default([], true) | map(attribute='entity_name') | list }}"
+              at: { approved: "{{ lookup('ansible.builtin.pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}" }
+
+        - name: Collect the approved handshake (unwrap, once)
+          community.hashi_vault.vault_write:
+            path: sys/wrapping/unwrap
+            data: { token: "{{ handshake_req.data.wrap_info.token }}" }
+          register: handshake_unwrapped
+          no_log: true
+
+    - name: The credential
+      ansible.builtin.set_fact:
+        handshake_cred: "{{ handshake_unwrapped.data if handshake_unwrapped is defined and handshake_unwrapped.data is defined else handshake_req.data }}"
+      no_log: true
+
+    - name: Record the credential (username and lease, no password)
+      ansible.builtin.include_tasks: record.yml
+      vars:
+        handshake_update:
+          status: issued
+          username: "{{ handshake_cred.data.username }}"
+          lease_id: "{{ handshake_cred.lease_id }}"
+          lease_seconds: "{{ handshake_cred.lease_duration }}"
+          at: { issued: "{{ lookup('ansible.builtin.pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}" }
+
+    - name: The change and the credential's return
+      block:
+        - name: The row before
+          community.postgresql.postgresql_query:
+            login_host: "{{ handshake_pg.login_host }}"
+            login_port: "{{ handshake_pg.login_port }}"
+            login_db: "{{ handshake_pg.login_db }}"
+            ssl_mode: "{{ handshake_pg.ssl_mode }}"
+            ca_cert: "{{ handshake_pg.ca_cert }}"
+            login_user: "{{ handshake_cred.data.username }}"
+            login_password: "{{ handshake_cred.data.password }}"
+            connect_params: { application_name: "handshake:{{ handshake_run.run }}" }
+            query: "SELECT * FROM ops.{{ handshake_tier.table }} WHERE {{ handshake_tier.key.column }} = %(key)s"
+            named_args: { key: "{{ handshake_tier.key.value }}" }
+          register: handshake_before
+          no_log: true
+
+        - name: "Make the one change: {{ handshake_tier.table ~ '.' ~ handshake_tier.column }}"
+          community.postgresql.postgresql_query:
+            login_host: "{{ handshake_pg.login_host }}"
+            login_port: "{{ handshake_pg.login_port }}"
+            login_db: "{{ handshake_pg.login_db }}"
+            ssl_mode: "{{ handshake_pg.ssl_mode }}"
+            ca_cert: "{{ handshake_pg.ca_cert }}"
+            login_user: "{{ handshake_cred.data.username }}"
+            login_password: "{{ handshake_cred.data.password }}"
+            connect_params: { application_name: "handshake:{{ handshake_run.run }}" }
+            query: >-
+              UPDATE ops.{{ handshake_tier.table }} SET {{ handshake_tier.column }} = %(after)s
+              WHERE {{ handshake_tier.key.column }} = %(key)s RETURNING *
+            named_args: { after: "{{ handshake_tier.after }}", key: "{{ handshake_tier.key.value }}" }
+          register: handshake_after
+          no_log: true
+
+        - name: Record the change
+          ansible.builtin.include_tasks: record.yml
+          vars:
+            handshake_update:
+              status: changed
+              before: "{{ handshake_before.query_result[0] | default({}) }}"
+              after: "{{ handshake_after.query_result[0] | default({}) }}"
+              at: { changed: "{{ lookup('ansible.builtin.pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}" }
+
+        - name: What the credential cannot do (tier 1, refusals R1 and R2)
+          ansible.builtin.include_tasks: refuse.yml
+          when: handshake_tier.tier == 1
+      always:
+        - name: Give the credential back (revoke its lease)
+          community.hashi_vault.vault_write:
+            path: "sys/leases/revoke/{{ handshake_cred.lease_id }}"
+          register: handshake_revoke
+
+        - name: Record the return
+          ansible.builtin.include_tasks: record.yml
+          vars:
+            handshake_update:
+              status: "{{ 'done' if handshake_after is defined and handshake_after is succeeded else 'failed' }}"
+              at: { revoked: "{{ lookup('ansible.builtin.pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}" }
+
+- name: The generated user is gone from PostgreSQL
+  ansible.builtin.command:
+    argv: [podman, exec, -u, postgres, vhs-postgres, psql, -d, marigold, -Atc, "SELECT count(*) FROM pg_roles WHERE rolname = '{{ handshake_run.username }}'"]
+  register: handshake_gone
+  until: handshake_gone.stdout == '0'
+  retries: 10
+  delay: 1
+  changed_when: false
+
+- name: Revoke the approvers' kept tokens for this run (an approval dies with them, so only now)
+  ansible.builtin.include_tasks: sweep.yml
+
+- name: "Done: {{ handshake_tier.name }}"
+  ansible.builtin.debug:
+    msg: >-
+      Run {{ handshake_run.run }}: {{ handshake_requester }} changed {{ handshake_tier.table }}.{{ handshake_tier.column }}
+      from {{ handshake_run.before[handshake_tier.column] | default('?') }} to {{ handshake_run.after[handshake_tier.column] | default('?') }}
+      as {{ handshake_run.username }}{{
+      (', approved by ' + (handshake_run.approvers | join(' and '))) if handshake_run.approvers is defined else ', on identity alone' }};
+      the credential is revoked and the user is gone. Receipt: make receipt RUN={{ handshake_run.run }}

@@ -1,0 +1,23 @@
+{
+  "name": "vault-handshake-console",
+  "private": true,
+  "type": "module",
+  "description": "The Handshake console: Nuxt 4 SPA and its Nitro server (BFF, event stream, receipts)",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "nuxt": "4.7.1",
+    "pg": "8.23.1",
+    "tailwindcss": "^4.3.5",
+    "vue": "^3.5.47"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

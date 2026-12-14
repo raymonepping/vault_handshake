@@ -1,0 +1,22 @@
+# step: one Vault call (vault.yml), its expected answer asserted
+# (handshake_expect: status, and optionally error text and approved), and,
+# for a refusal, a line in handshake_found for the console.
+- name: Call Vault
+  ansible.builtin.include_tasks: vault.yml
+
+- name: Vault answered as measured (docs/test-cases.md)
+  ansible.builtin.assert:
+    that:
+      - handshake_call.status | int == handshake_expect.status
+      - handshake_expect.error is not defined or handshake_expect.error in handshake_call.error
+      - handshake_expect.approved is not defined or (handshake_call.approved | bool) == handshake_expect.approved
+    fail_msg: "{{ handshake_label }}: HTTP {{ handshake_call.status }} {{ handshake_call.error }}"
+    quiet: true
+  when: handshake_expect is defined
+
+- name: Record the refusal
+  ansible.builtin.set_fact:
+    handshake_found: >-
+      {{ handshake_found | default([]) + [{'id': handshake_refusal.id, 'layer': handshake_refusal.layer, 'who': handshake_as | default('the holder'),
+         'status': handshake_call.status | int, 'answer': handshake_refusal.answer | default(handshake_call.error)}] }}
+  when: handshake_refusal is defined

@@ -1,0 +1,7 @@
+# ansible/requirements.yml: collections for the hands (prompt 06), pinned.
+# make ansible-deps installs them into .build/collections.
+collections:
+  - name: community.hashi_vault
+    version: "7.1.0"
+  - name: community.postgresql
+    version: "5.1.5"

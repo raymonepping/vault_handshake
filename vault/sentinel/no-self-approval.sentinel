@@ -1,0 +1,18 @@
+# hs-no-self-approval (D10, probe Q8): a Control Group alone counts the
+# requester's own approval. Only approvals from someone other than the
+# requester count, and the others alone must reach the tier's quorum: one for
+# tier 2, two for tier 3. The request itself (no approvals yet) passes, and a
+# requester's own yes does not poison the request (probe P48 to P55).
+import "controlgroup"
+import "strings"
+
+authz = controlgroup.authorizations else []
+requester = identity.entity.id else ""
+others = filter authz as a { a.entity.id is not requester }
+
+needed = 1
+if strings.has_suffix(request.path, "tier3-payout") {
+  needed = 2
+}
+
+main = rule { length(authz) is 0 or length(others) >= needed }

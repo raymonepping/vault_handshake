@@ -1,0 +1,3 @@
+# noop: lets a playbook load the role's defaults (include_role public) without running the handshake.
+- name: The handshake role's defaults are loaded
+  ansible.builtin.meta: noop

@@ -1,0 +1,6 @@
+# ansible/requirements.txt: the project venv (make ansible-deps), pinned.
+# hvac: community.hashi_vault talks to Vault through it.
+# psycopg2-binary: community.postgresql talks to PostgreSQL through it.
+ansible-core==2.22.1
+hvac==2.4.0
+psycopg2-binary==2.9.13

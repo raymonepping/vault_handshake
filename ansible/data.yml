@@ -1,0 +1,10 @@
+# Phase 10 (ansible data): Marigold's schema ops, the eight tables, the group
+# roles Vault's users join, the change-log trigger and the synthetic rows.
+# Through the local socket as the postgres OS user (peer auth): no password
+# is used or kept for it. Vault rotates the connection's password away later
+# (phase platform, D8).
+- name: The database
+  hosts: localhost
+  gather_facts: false
+  roles:
+    - data

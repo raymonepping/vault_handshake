@@ -1,0 +1,43 @@
+# vault: one Vault call as a person (or with a bare token), recorded with its
+# HTTP status and Vault's first error verbatim. Sets handshake_call. A refusal is an
+# answer, not a failure: status_code accepts it, the caller asserts it.
+- name: "{{ handshake_label }}"
+  ansible.builtin.uri:
+    url: "{{ handshake_vault_addr }}/v1/{{ vhs_namespace }}/{{ handshake_path }}"
+    ca_path: "{{ vhs_ca }}"
+    method: "{{ handshake_method | default('POST') }}"
+    headers:
+      X-Vault-Token: "{{ handshake_bare_token if handshake_bare_token is defined else handshake_tok[handshake_as] }}"
+    body_format: json
+    body: "{{ handshake_payload | default({}) }}"
+    status_code: [200, 204, 400, 403, 404]
+  register: handshake_raw
+  no_log: true
+
+- name: "Vault's answer: {{ handshake_label }}"
+  ansible.builtin.set_fact:
+    handshake_body: "{{ handshake_raw.json | default({}, true) }}"
+  no_log: true
+
+- name: "Vault's answer, the non-secret parts: {{ handshake_label }}"
+  ansible.builtin.set_fact:
+    handshake_call:
+      status: "{{ handshake_raw.status }}"
+      error: "{{ ((handshake_body.get('errors') or [''])[0] | string) | regex_replace('\\s+', ' ') | trim }}"
+      approved: "{{ handshake_body.data.get('approved') if handshake_body.get('data') is mapping else none }}"
+      accessor: "{{ (handshake_body.get('wrap_info') or {}).get('accessor', '') }}"
+      lease_id: "{{ handshake_body.get('lease_id') or '' }}"
+      username: "{{ handshake_body.data.get('username', '') if handshake_body.get('data') is mapping else '' }}"
+
+- name: "Keep the wrapping token in memory, the accessor for the approvers: {{ handshake_label }}"
+  ansible.builtin.set_fact:
+    handshake_wrap: "{{ handshake_body.wrap_info.token }}"
+    handshake_acc: "{{ handshake_body.wrap_info.accessor }}"
+  when: handshake_body.get('wrap_info') is mapping
+  no_log: true
+
+- name: "Answer: {{ handshake_label }}"
+  ansible.builtin.debug:
+    msg: >-
+      HTTP {{ handshake_call.status }}{{ (', approved=' + (handshake_call.approved | string)) if handshake_call.approved is not none else '' }}{{
+      (', ' + handshake_call.error) if handshake_call.error else '' }}

@@ -1,0 +1,31 @@
+# person: log one person in through Keycloak (lab-only stage-hand client) and
+# Vault's jwt/ door; adds their token to handshake_tok (memory only).
+- name: "Keycloak signs in (stage-hand): {{ who }}"
+  ansible.builtin.uri:
+    url: "{{ vhs_keycloak_url }}/realms/handshake/protocol/openid-connect/token"
+    ca_path: "{{ vhs_ca }}"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      grant_type: password
+      client_id: handshake-stagehand
+      scope: openid
+      username: "{{ who }}"
+      password: "{{ lookup('ansible.builtin.file', vhs_root + '/.secrets/identity/users/' + who) }}"
+  register: handshake_kc
+  no_log: true
+
+- name: "Vault's jwt/ door: {{ who }}"
+  ansible.builtin.uri:
+    url: "{{ handshake_vault_addr }}/v1/{{ vhs_namespace }}/auth/jwt/login"
+    ca_path: "{{ vhs_ca }}"
+    method: POST
+    body_format: json
+    body: { role: person, jwt: "{{ handshake_kc.json.access_token }}" }
+  register: handshake_login
+  no_log: true
+
+- name: "Keep the token in memory: {{ who }}"
+  ansible.builtin.set_fact:
+    handshake_tok: "{{ handshake_tok | default({}) | combine({who: handshake_login.json.auth.client_token}) }}"
+  no_log: true

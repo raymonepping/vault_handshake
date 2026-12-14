@@ -1,0 +1,145 @@
+# Phase 14 (ansible validate): read-only. Every person signs in through
+# Keycloak (stage-hand client) and Vault's jwt/ door, and their capabilities
+# on the tier paths match the story (D9); each entity has an alias on both
+# doors; the database roles exist; the console token can watch and nothing
+# more. Login tokens are revoked at the end.
+- name: The handshake is ready
+  hosts: localhost
+  gather_facts: false
+  vars:
+    ns: "{{ vhs_cluster_addr }}/v1/{{ vhs_namespace }}"
+    ansible_token: "{{ lookup('ansible.builtin.file', vhs_tokens_dir + '/ansible-platform') }}"
+    console_token: "{{ lookup('ansible.builtin.file', vhs_tokens_dir + '/console') }}"
+    story: "{{ lookup('ansible.builtin.file', vhs_root + '/config/story.json') | from_json }}"
+    tier_paths:
+      - database/creds/tier1-flags
+      - database/creds/tier2-fares
+      - database/creds/tier3-payout
+      - database/creds/observer
+      - sys/control-group/authorize
+      - sys/wrapping/unwrap
+    console_paths: "{{ tier_paths + ['sys/control-group/request', 'sys/leases/revoke'] }}"
+    # What each group's members may do on tier_paths (D9).
+    expected:
+      engineers: [database/creds/tier1-flags, database/creds/tier2-fares, database/creds/tier3-payout, sys/wrapping/unwrap]
+      change-approvers: [sys/control-group/authorize]
+      crown-keepers: [sys/control-group/authorize]
+  tasks:
+    - name: Keycloak signs each person in (stage-hand client, lab only)
+      ansible.builtin.uri:
+        url: "{{ vhs_keycloak_url }}/realms/handshake/protocol/openid-connect/token"
+        ca_path: "{{ vhs_ca }}"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          grant_type: password
+          client_id: handshake-stagehand
+          scope: openid
+          username: "{{ item }}"
+          password: "{{ lookup('ansible.builtin.file', vhs_root + '/.secrets/identity/users/' + item) }}"
+      loop: "{{ story.people.keys() | list }}"
+      register: kc
+      check_mode: false
+      no_log: true
+
+    - name: Vault's jwt/ door lets each person in
+      ansible.builtin.uri:
+        url: "{{ ns }}/auth/jwt/login"
+        ca_path: "{{ vhs_ca }}"
+        method: POST
+        body_format: json
+        body: { role: person, jwt: "{{ item.json.access_token }}" }
+      loop: "{{ kc.results }}"
+      register: logins
+      check_mode: false
+      no_log: true
+
+    - name: Each person's capabilities on the tier paths
+      ansible.builtin.uri:
+        url: "{{ ns }}/sys/capabilities-self"
+        ca_path: "{{ vhs_ca }}"
+        method: POST
+        headers: { X-Vault-Token: "{{ item.json.auth.client_token }}" }
+        body_format: json
+        body: { paths: "{{ tier_paths }}" }
+      loop: "{{ logins.results }}"
+      register: caps
+      check_mode: false
+      no_log: true
+
+    - name: Capabilities match the story
+      vars:
+        user: "{{ item.0.item }}"
+        got: >-
+          {{ (item.1.json.data | default(item.1.json)) | dict2items | selectattr('key', 'in', tier_paths)
+             | rejectattr('value', 'equalto', ['deny']) | map(attribute='key') | sort }}
+        want: "{{ story.people[user].groups | map('extract', expected) | flatten | unique | sort }}"
+      ansible.builtin.assert:
+        that: got == want
+        fail_msg: "{{ user }} may {{ got }}, the story says {{ want }}"
+        success_msg: "{{ user }}: {{ want | join(', ') if want else 'nothing on the tier paths' }}"
+        quiet: true
+      loop: "{{ kc.results | zip(caps.results) | list }}"
+      loop_control:
+        label: "{{ item.0.item }}"
+
+    - name: Each entity has an alias on both doors
+      ansible.builtin.uri:
+        url: "{{ ns }}/identity/entity/name/{{ item }}"
+        ca_path: "{{ vhs_ca }}"
+        headers: { X-Vault-Token: "{{ ansible_token }}" }
+      loop: "{{ story.people.keys() | list }}"
+      register: entities
+      check_mode: false
+      no_log: true
+
+    - name: One entity, two doors
+      ansible.builtin.assert:
+        that: item.json.data.aliases | map(attribute='mount_type') | sort == ['jwt', 'oidc']
+        fail_msg: "{{ item.item }}: aliases on {{ item.json.data.aliases | map(attribute='mount_type') | list }}"
+        quiet: true
+      loop: "{{ entities.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: The database roles exist
+      ansible.builtin.uri:
+        url: "{{ ns }}/database/roles/{{ item }}"
+        ca_path: "{{ vhs_ca }}"
+        headers: { X-Vault-Token: "{{ ansible_token }}" }
+      loop: [tier1-flags, tier2-fares, tier3-payout, observer]
+      check_mode: false
+
+    - name: The console token's capabilities
+      ansible.builtin.uri:
+        url: "{{ ns }}/sys/capabilities-self"
+        ca_path: "{{ vhs_ca }}"
+        method: POST
+        headers: { X-Vault-Token: "{{ console_token }}" }
+        body_format: json
+        body: { paths: "{{ console_paths }}" }
+      register: console_caps
+      check_mode: false
+      no_log: true
+
+    - name: The console can watch and nothing more
+      vars:
+        got: >-
+          {{ (console_caps.json.data | default(console_caps.json)) | dict2items | selectattr('key', 'in', console_paths)
+             | rejectattr('value', 'equalto', ['deny']) | map(attribute='key') | sort }}
+      ansible.builtin.assert:
+        that: got == ['database/creds/observer', 'sys/control-group/request']
+        fail_msg: "the console token may {{ got }}"
+        quiet: true
+
+    - name: Revoke the login tokens
+      ansible.builtin.uri:
+        url: "{{ ns }}/auth/token/revoke-self"
+        ca_path: "{{ vhs_ca }}"
+        method: POST
+        headers: { X-Vault-Token: "{{ item.json.auth.client_token }}" }
+        status_code: [204]
+      loop: "{{ logins.results }}"
+      check_mode: false
+      changed_when: false
+      no_log: true

@@ -1,31 +1,30 @@
 # Contributing
 
-Thank you for considering contributing to this project!
+This is a lab: a demonstration on one Mac, with fictional data.
 
-## Workflow
+## Before a change
 
-1. Fork the repository and create a feature branch from \`main\`.
-2. Make your changes, following the code style of the project.
-3. Commit using clear, conventional commit messages (\`feat:\`, \`fix:\`, \`chore:\`, etc.).
-4. Open a pull request against \`main\` with a description of what changed and why.
+- Read `docs/STATE.md` (what was built and learned) and `docs/capabilities.md`
+  (what Vault, Keycloak and PostgreSQL measurably do).
+- Keep the split: Terraform declares structure, Ansible owns runtime state,
+  Make is the only entry point, Vault makes every decision.
 
-## Commit messages
+## The checks
 
-Use [Conventional Commits](https://www.conventionalcommits.org/):
+```bash
+make lint && make test-unit       # no stack needed (CI runs these)
+make verify                       # the running lab: 68 checks, about three minutes
+make test-ui                      # Playwright through Keycloak's real pages, axe WCAG 2.1 AA
+```
 
-\`\`\`
-feat: add new feature
-fix: correct a bug
-chore: update dependencies
-docs: improve README
-\`\`\`
+A change that touches Vault behaviour re-runs `make probe` and updates
+`docs/capabilities.md` and `docs/test-cases.md`.
 
-## Secrets & security
+## Rules
 
-- Never commit secrets, credentials, or \`.env\` files.
-- The pre-commit hook will block sensitive filenames and run Gitleaks automatically.
-- Report security vulnerabilities privately rather than opening a public issue.
-
-## Code review
-
-All pull requests require at least one approval before merging.
+- Never commit `.env`, `.secrets/`, `.build/`, `.venv/` or `backups/`.
+  Fixtures use synthetic values; gitleaks runs in CI.
+- Never weaken a policy, the EGP, a database grant or a check to make a test
+  pass.
+- Scripts are bash with `set -euo pipefail`; commit messages say what changed
+  and why.

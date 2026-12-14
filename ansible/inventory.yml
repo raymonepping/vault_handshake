@@ -1,0 +1,8 @@
+# Every play talks to an HTTPS API from the Mac; no SSH, no remote hosts.
+# The project venv's Python (make ansible-deps) has hvac and psycopg2, which
+# community.hashi_vault and community.postgresql import.
+all:
+  hosts:
+    localhost:
+      ansible_connection: local
+      ansible_python_interpreter: "{{ playbook_dir }}/../.venv/bin/python"

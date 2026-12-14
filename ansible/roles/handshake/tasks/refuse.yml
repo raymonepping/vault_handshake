@@ -1,0 +1,49 @@
+# refuse: what the tier 1 credential cannot do (refusals R1, R2). Expected
+# failures: each is asserted with PostgreSQL's own text, never ignored.
+- name: "R1: the tier 1 credential tries to change a fare"
+  community.postgresql.postgresql_query:
+    login_host: "{{ handshake_pg.login_host }}"
+    login_port: "{{ handshake_pg.login_port }}"
+    login_db: "{{ handshake_pg.login_db }}"
+    ssl_mode: "{{ handshake_pg.ssl_mode }}"
+    ca_cert: "{{ handshake_pg.ca_cert }}"
+    login_user: "{{ handshake_cred.data.username }}"
+    login_password: "{{ handshake_cred.data.password }}"
+    connect_params: { application_name: "handshake:{{ handshake_run.run }}:R1" }
+    query: "UPDATE ops.fares SET price_eur = 1 WHERE route = 'HARBOUR-ISLAND'"
+  register: handshake_r1
+  failed_when: false
+  no_log: true
+
+- name: "R2: the tier 1 credential tries to drop a table"
+  community.postgresql.postgresql_query:
+    login_host: "{{ handshake_pg.login_host }}"
+    login_port: "{{ handshake_pg.login_port }}"
+    login_db: "{{ handshake_pg.login_db }}"
+    ssl_mode: "{{ handshake_pg.ssl_mode }}"
+    ca_cert: "{{ handshake_pg.ca_cert }}"
+    login_user: "{{ handshake_cred.data.username }}"
+    login_password: "{{ handshake_cred.data.password }}"
+    connect_params: { application_name: "handshake:{{ handshake_run.run }}:R2" }
+    query: "DROP TABLE ops.feature_flags"
+  register: handshake_r2
+  failed_when: false
+  no_log: true
+
+- name: PostgreSQL said no, twice
+  ansible.builtin.assert:
+    that:
+      - handshake_r1.msg is defined and 'permission denied for table fares' in handshake_r1.msg
+      - handshake_r2.msg is defined and 'must be owner of table feature_flags' in handshake_r2.msg
+    fail_msg: >-
+      expected two refusals; R1: {{ handshake_r1.msg | default('allowed') | regex_replace('password=\\S+', 'password=***') }},
+      R2: {{ handshake_r2.msg | default('allowed') | regex_replace('password=\\S+', 'password=***') }}
+    success_msg: "R1 permission denied for table fares; R2 must be owner of table feature_flags"
+
+- name: Record the refusals
+  ansible.builtin.include_tasks: record.yml
+  vars:
+    handshake_update:
+      refusals:
+        - { id: R1, layer: postgres-grant, answer: "permission denied for table fares" }
+        - { id: R2, layer: postgres-grant, answer: "must be owner of table feature_flags" }

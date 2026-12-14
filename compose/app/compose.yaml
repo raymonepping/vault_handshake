@@ -1,0 +1,97 @@
+# compose/app/compose.yaml: the Handshake console (prompts 07, 08).
+#
+#   volume-init  one-shot: the console's TLS pair onto a volume owned by its
+#                user (uid 1000)
+#   ui           Nuxt 4: the SPA, the BFF (Keycloak sign-in, approver seats),
+#                the event stream and the receipts. HTTPS on 8443 by Nitro.
+#
+# What it reads, all read-only: the console token (D14), the Keycloak console
+# client secret, the three Vault audit logs and PostgreSQL's jsonlog, the run
+# files and layers Ansible and make write, the story. It holds no token of a
+# person except an approver's, server side, while their approval is needed.
+# Images: make app-build.
+
+services:
+  volume-init:
+    image: ${ALPINE_IMAGE}
+    container_name: vhs-volume_init
+    user: "0:0"
+    network_mode: none
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        install -m 0644 -o 1000 -g 1000 /src/vault.crt /ui-tls/vault.crt &&
+        install -m 0600 -o 1000 -g 1000 /src/vault.key /ui-tls/vault.key &&
+        echo '[volume-init] done'
+    volumes:
+      - ui-tls:/ui-tls
+      - ../../vault-tls:/src:ro
+    restart: "no"
+
+  ui:
+    image: ${VHS_IMAGE_PREFIX}/ui:${VHS_IMAGE_TAG}
+    container_name: vhs-ui
+    hostname: ui
+    # gid 1000 reads the three audit logs (0640).
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      VAULT_NODES: https://vault-1:8200,https://vault-2:8200,https://vault-3:8200
+      VHS_NAMESPACE: ${VHS_NAMESPACE}
+      VHS_QUORUM_TTL: "${VHS_QUORUM_TTL}"
+      KEYCLOAK_ISSUER: https://keycloak.localhost:${VHS_PORT_KEYCLOAK}/realms/handshake
+      KEYCLOAK_CLIENT_ID: handshake-console
+      KEYCLOAK_CLIENT_SECRET_FILE: /run/secrets/console-client-secret
+      CONSOLE_TOKEN_FILE: /run/secrets/console-token
+      CONSOLE_ORIGINS: https://localhost:${VHS_PORT_WEB},https://${VHS_WEB_CN}:${VHS_PORT_WEB}
+      AUDIT_LOGS: vault-1=/audit/vault-1/audit.log,vault-2=/audit/vault-2/audit.log,vault-3=/audit/vault-3/audit.log
+      PG_LOG: /pglog/postgresql.json
+      PG_HOST: postgres
+      RUNS_DIR: /runs
+      LAYERS_FILE: /build/layers.json
+      STORY_FILE: /app/config/story.json
+      SESSION_IDLE_SECONDS: "${VHS_SESSION_IDLE}"
+      NODE_EXTRA_CA_CERTS: /etc/vhs/ca-chain.pem
+    ports: ["127.0.0.1:${VHS_PORT_WEB}:8443"]
+    volumes:
+      - ui-tls:/tls:ro
+      - ../../vault-tls/ca-chain.pem:/etc/vhs/ca-chain.pem:ro
+      - ../../.secrets/vault/tokens/console:/run/secrets/console-token:ro             # D14
+      - ../../.secrets/identity/console-client-secret:/run/secrets/console-client-secret:ro
+      - ../../config/story.json:/app/config/story.json:ro
+      - ../../.build/runs:/runs:ro                                                   # D15
+      - ../../.build/layers.json:/build/layers.json:ro
+      - vault-1-audit:/audit/vault-1:ro
+      - vault-2-audit:/audit/vault-2:ro
+      - vault-3-audit:/audit/vault-3:ro
+      - pg-log:/pglog:ro
+    mem_limit: 384m
+    networks: [default]
+    restart: unless-stopped
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+
+networks:
+  default:
+    name: vhs-internal
+    external: true
+
+volumes:
+  ui-tls: {}
+  vault-1-audit:
+    external: true
+    name: vhs-vault_vault-1-audit
+  vault-2-audit:
+    external: true
+    name: vhs-vault_vault-2-audit
+  vault-3-audit:
+    external: true
+    name: vhs-vault_vault-3-audit
+  pg-log:
+    external: true
+    name: vhs-pg_log

@@ -1,0 +1,68 @@
+# platform: idempotent; a second run reports changed=0.
+
+- name: Has Vault already rotated the bootstrap password away?
+  ansible.builtin.stat:
+    path: "{{ platform_rotated_marker }}"
+  register: platform_rotated
+
+- name: Rotate the connection's root password (Vault alone knows it afterwards)
+  ansible.builtin.uri:
+    url: "{{ platform_ns }}/database/rotate-root/marigold"
+    ca_path: "{{ vhs_ca }}"
+    method: POST
+    headers:
+      X-Vault-Token: "{{ platform_token }}"
+    status_code: [200, 204]
+  when: not platform_rotated.stat.exists
+  changed_when: true
+  no_log: true
+
+- name: Mark the rotation
+  ansible.builtin.copy:
+    dest: "{{ platform_rotated_marker }}"
+    content: "rotated by ansible platform; .secrets/data/pg-bootstrap no longer works\n"
+    mode: "0600"
+  when: not platform_rotated.stat.exists
+
+- name: Look up the console token
+  ansible.builtin.uri:
+    url: "{{ platform_ns }}/auth/token/lookup"
+    ca_path: "{{ vhs_ca }}"
+    method: POST
+    headers:
+      X-Vault-Token: "{{ platform_token }}"
+    body_format: json
+    body:
+      token: "{{ lookup('ansible.builtin.file', vhs_tokens_dir + '/console', errors='ignore') | default('none', true) }}"
+    status_code: [200, 400, 403]
+  register: platform_console_lookup
+  check_mode: false
+  no_log: true
+
+- name: Mint the console token (periodic, 24h; the console renews it)
+  ansible.builtin.uri:
+    url: "{{ platform_ns }}/auth/token/create/hs-console"
+    ca_path: "{{ vhs_ca }}"
+    method: POST
+    headers:
+      X-Vault-Token: "{{ platform_token }}"
+    body_format: json
+    body:
+      policies: [hs-console]
+      display_name: handshake-console
+    status_code: [200]
+  when: platform_console_lookup.status != 200
+  register: platform_console_new
+  changed_when: true
+  no_log: true
+
+# Truncate and write the same inode (the console mounts the file); the value
+# arrives on stdin, never argv.
+- name: Write the new console token in place (0600)
+  ansible.builtin.command:
+    argv: [sh, -c, 'umask 077; touch "$1"; chmod 600 "$1"; cat >"$1"', sh, "{{ vhs_tokens_dir }}/console"]
+    stdin: "{{ platform_console_new.json.auth.client_token }}"
+    stdin_add_newline: false
+  when: platform_console_lookup.status != 200
+  changed_when: true
+  no_log: true

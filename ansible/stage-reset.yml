@@ -1,0 +1,105 @@
+# make stage-reset CONFIRM=yes (D20): the stage back to the start of the show.
+# Revoke every lease the tiers issued (ansible-platform's revoke-prefix), put
+# the three rows back to config/story.json's "before", revoke the approvers'
+# kept tokens, clear the run files. Vault's audit logs and PostgreSQL's
+# change_log are evidence: never edited. A second run reports changed=0.
+- name: Stage reset
+  hosts: localhost
+  gather_facts: false
+  vars:
+    story: "{{ lookup('ansible.builtin.file', vhs_root + '/config/story.json') | from_json }}"
+    ns: "{{ vhs_cluster_addr }}/v1/{{ vhs_namespace }}"
+    ansible_token: "{{ lookup('ansible.builtin.file', vhs_tokens_dir + '/ansible-platform') }}"
+  tasks:
+    - name: Leases the tiers still hold
+      ansible.builtin.uri:
+        url: "{{ ns }}/sys/leases/lookup/database/creds/{{ item.db_role }}"
+        ca_path: "{{ vhs_ca }}"
+        method: LIST
+        headers: { X-Vault-Token: "{{ ansible_token }}" }
+        status_code: [200, 404]
+      loop: "{{ story.tiers }}"
+      loop_control: { label: "{{ item.db_role }}" }
+      register: reset_leases
+      check_mode: false
+      no_log: true
+
+    - name: Revoke them (revoke-prefix, per tier role)
+      ansible.builtin.uri:
+        url: "{{ ns }}/sys/leases/revoke-prefix/database/creds/{{ item.item.db_role }}"
+        ca_path: "{{ vhs_ca }}"
+        method: PUT
+        headers: { X-Vault-Token: "{{ ansible_token }}" }
+        status_code: [204]
+      loop: "{{ reset_leases.results }}"
+      loop_control: { label: "{{ item.item.db_role }}" }
+      when: item.status == 200
+      changed_when: true
+      no_log: true
+
+    - name: Put each tier's row back (only where it differs)
+      ansible.builtin.command:
+        argv:
+          - podman
+          - exec
+          - -u
+          - postgres
+          - vhs-postgres
+          - psql
+          - -d
+          - marigold
+          - -v
+          - ON_ERROR_STOP=1
+          - -Atq
+          - -c
+          - "SET application_name = 'handshake:stage-reset'"
+          - -c
+          - >-
+            WITH u AS (UPDATE ops.{{ item.table }} SET {{ item.column }} = {{ "'" ~ item.before ~ "'" }}
+            WHERE {{ item.key.column }} = {{ "'" ~ item.key.value ~ "'" }}
+            AND {{ item.column }}::text IS DISTINCT FROM
+            {{ "'" ~ item.before ~ "'" }}::{{ 'numeric' if item.column == 'price_eur' else ('boolean' if item.column == 'enabled' else 'text') }}::text
+            RETURNING 1) SELECT count(*) FROM u
+      loop: "{{ story.tiers }}"
+      loop_control: { label: "{{ item.table }}.{{ item.column }} = {{ item.before }}" }
+      register: reset_rows
+      changed_when: reset_rows.stdout | int > 0
+
+    - name: Kept approver tokens
+      ansible.builtin.find:
+        paths: "{{ vhs_root }}/.secrets/approvals"
+        file_type: file
+        recurse: true
+      register: reset_kept
+
+    - name: Revoke each kept approver token
+      ansible.builtin.uri:
+        url: "{{ ns }}/auth/token/revoke-self"
+        ca_path: "{{ vhs_ca }}"
+        method: POST
+        headers: { X-Vault-Token: "{{ lookup('ansible.builtin.file', item.path) }}" }
+        status_code: [204, 403]
+      loop: "{{ reset_kept.files }}"
+      loop_control: { label: "{{ item.path | dirname | basename }}/{{ item.path | basename }}" }
+      changed_when: true
+      no_log: true
+
+    - name: Remove the kept tokens
+      ansible.builtin.file:
+        path: "{{ item.path | dirname }}"
+        state: absent
+      loop: "{{ reset_kept.files }}"
+      loop_control: { label: "{{ item.path | dirname | basename }}" }
+
+    - name: Run files
+      ansible.builtin.find:
+        paths: "{{ vhs_root }}/.build/runs"
+        patterns: ["hs-*.json", "rf-*.json"]
+      register: reset_runs
+
+    - name: Clear the run files (the receipts start again)
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ reset_runs.files }}"
+      loop_control: { label: "{{ item.path | basename }}" }

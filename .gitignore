@@ -128,7 +128,7 @@ docker-compose.override.yml
 *.log
 crash.log
 justfile
-# tfvars often carry real credentials — commit .tfvars.example instead
+# tfvars often carry real credentials: commit .tfvars.example instead
 *.tfvars
 !*.tfvars.example
 !*.tfvars.sample
@@ -164,10 +164,10 @@ credentials/
 ########################################
 # 🏛️ HashiCorp Vault
 ########################################
-# Vault storage backend — contains keyring and master encryption keys
+# Vault storage backend: contains keyring and master encryption keys
 vault/vault-data/
 vault-data/
-# Vault init files — contain root tokens and unseal keys
+# Vault init files: contain root tokens and unseal keys
 vault-init.txt
 vault.init
 init.txt
@@ -224,17 +224,29 @@ kube/config
 AGENTS.md
 AGENTS.override.md
 
-**/.claude/settings.local.json
-
-# AI assistant tooling (local only)
+########################################
+# vault_handshake
+########################################
+prompts/
+input/
+article/
+backups/
+.build/
+.ref/
+vault-tls/*.key
+!.env.example
+e2e/.auth/
+test-results/
+playwright-report/
+ui/.nuxt/
+ui/.output/
+ui/.data/
 .bob/
-
-# ── Added by commit_gh --harden ─────────────────────────────
 *.env
 .vault.*
 *.vault
 *.jsonl
-input/*
-!input/.gitkeep
+
+# ── Added by commit_gh --harden ─────────────────────────────
 output/*
 !output/.gitkeep

@@ -1,0 +1,69 @@
+# DESIGN: the Handshake console
+
+The console follows **Vault daylight glass**, the house design system of every
+Vault lab (canonical implementation: `../arcanium`, contract
+`docs/frontend/config/DESIGN.md` there). This file states what the Handshake
+adds and where it departs. When this file and the code disagree, the code
+wins and this file is fixed.
+
+## The world
+
+- Frosted glass panes on a pale, window-lit ground; black ink; one dark ink
+  hero per page (`.vg-hero`). The token layer is `ui/app/assets/css/main.css`,
+  copied unchanged from the `vault-ui-design` skill.
+- Hanken Grotesk Variable for UI, JetBrains Mono Variable for paths, users,
+  leases and Vault's own words (Engineer view). Both self-hosted
+  (`@fontsource-variable`). Tabular numerals for times and counts.
+- Shell: the skill's frosted rail and floating topbar (`ui/app/layouts/default.vue`).
+
+## Colour carries meaning
+
+The mockup (input 06) gave each colour one job. The console keeps the jobs
+and takes every colour from a glass token (`ui/app/assets/css/handshake.css`):
+
+| Meaning | Token | Used for |
+| --- | --- | --- |
+| A human decision | `--hs-human` = `--vg-governance` (gold) | asking, signing in, approving; approver seats that said yes |
+| A machine action | `--hs-machine` = `--vg-action-primary` (blue) | Vault holding or issuing, PostgreSQL sessions, the lease bar, lit tables |
+| A refusal | `--hs-refusal` = `--vg-critical` (red) | every refused handshake, wherever it happens |
+| Done | `--hs-done` = `--vg-healthy` (green) | a credential given back, a user gone, a matched receipt link |
+
+Each is text on its own 10 to 12% tint of the same hue, which the token layer
+keeps at WCAG AA (main.css lists the ratios; axe checks every page at
+1440x900 and 390x844 with zero violations, `make test-ui`).
+
+## The main screen
+
+1. **Hero** (the page's one ink pane): the claim, the tier switch (also ←/→)
+   and the Engineer/Executive wording toggle. Both persist across reloads and
+   the round trip through Keycloak.
+2. **The swimlane**: lanes Person, Keycloak, Vault, Approvers, PostgreSQL in
+   their own column; one chip per real event in log order, in a strip that
+   scrolls sideways and follows the newest event unless the viewer scrolled
+   back. Each chip names its source. "Replay at human speed" re-reveals the
+   same events one by one and says that it is a replay.
+3. **Quorum, ghost credential, blast radius** side by side (stacked below
+   1100px): seats light only from Vault's request lookup; the countdown ring is
+   Vault's request TTL; "not issued" while held (no PostgreSQL user exists
+   until the unwrap); the eight tables lit from `has_table_privilege`.
+4. **Refused handshakes**: each names the layer that said no; Engineer view
+   shows the system's own words, Executive view a plain sentence.
+5. **The receipt**, full width, last: the closing moment, with every link
+   between the sources and whether it matched. Export JSON or Markdown.
+
+Nothing on the screen is sample data. An empty part says which `make` target
+fills it.
+
+## Departures from the skill
+
+- **Phones keep their navigation.** The skill's shell hides the rail at 900px
+  and below with nothing in its place; this console turns the rail into a
+  strip of icons (labels kept for screen readers).
+- **No `.ring` class.** Tailwind v4 has a `ring` utility; the countdown is
+  `.countdown`.
+
+## Motion
+
+Lease bar and countdown ring move with the clock (transform and
+stroke-dashoffset, 1 s linear); the swimlane scrolls smoothly to the newest
+chip. `prefers-reduced-motion` turns all of it into plain state changes.

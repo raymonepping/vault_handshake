@@ -1,0 +1,78 @@
+# compose/identity/ldap/bootstrap.ldif: Marigold Ferries' directory (D11).
+# Fictional people, no passwords (setup_ldap.sh sets them from
+# .secrets/identity/users). config/story.json holds the same people.
+#
+#   sam    engineers                                    the requester
+#   alice  change-approvers, crown-keepers              approver
+#   bob    change-approvers, crown-keepers              approver
+#   carol  engineers, change-approvers, crown-keepers   approver who also asks
+
+dn: ou=people,dc=handshake,dc=lab
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,dc=handshake,dc=lab
+objectClass: organizationalUnit
+ou: groups
+
+dn: ou=system,dc=handshake,dc=lab
+objectClass: organizationalUnit
+ou: system
+
+dn: uid=sam,ou=people,dc=handshake,dc=lab
+objectClass: inetOrgPerson
+uid: sam
+cn: Sam Okafor
+sn: Okafor
+givenName: Sam
+mail: sam@handshake.lab
+
+dn: uid=alice,ou=people,dc=handshake,dc=lab
+objectClass: inetOrgPerson
+uid: alice
+cn: Alice Moreau
+sn: Moreau
+givenName: Alice
+mail: alice@handshake.lab
+
+dn: uid=bob,ou=people,dc=handshake,dc=lab
+objectClass: inetOrgPerson
+uid: bob
+cn: Bob Lindqvist
+sn: Lindqvist
+givenName: Bob
+mail: bob@handshake.lab
+
+dn: uid=carol,ou=people,dc=handshake,dc=lab
+objectClass: inetOrgPerson
+uid: carol
+cn: Carol Mendes
+sn: Mendes
+givenName: Carol
+mail: carol@handshake.lab
+
+dn: cn=engineers,ou=groups,dc=handshake,dc=lab
+objectClass: groupOfNames
+cn: engineers
+member: uid=sam,ou=people,dc=handshake,dc=lab
+member: uid=carol,ou=people,dc=handshake,dc=lab
+
+dn: cn=change-approvers,ou=groups,dc=handshake,dc=lab
+objectClass: groupOfNames
+cn: change-approvers
+member: uid=alice,ou=people,dc=handshake,dc=lab
+member: uid=bob,ou=people,dc=handshake,dc=lab
+member: uid=carol,ou=people,dc=handshake,dc=lab
+
+dn: cn=crown-keepers,ou=groups,dc=handshake,dc=lab
+objectClass: groupOfNames
+cn: crown-keepers
+member: uid=alice,ou=people,dc=handshake,dc=lab
+member: uid=bob,ou=people,dc=handshake,dc=lab
+member: uid=carol,ou=people,dc=handshake,dc=lab
+
+dn: cn=keycloak-bind,ou=system,dc=handshake,dc=lab
+objectClass: inetOrgPerson
+cn: keycloak-bind
+sn: system
+description: Keycloak federation: read only

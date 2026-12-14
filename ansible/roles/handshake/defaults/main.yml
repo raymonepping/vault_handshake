@@ -1,0 +1,15 @@
+# The handshake role (D16). The requester's own token comes from a file
+# (scripts/login.sh); nothing here holds a token Ansible owns.
+handshake_story: "{{ lookup('ansible.builtin.file', vhs_root + '/config/story.json') | from_json }}"
+handshake_requester: "{{ requester | default(handshake_story.requester) }}"
+handshake_token_file: "{{ vhs_root }}/.secrets/hands/{{ handshake_requester }}"
+handshake_tier: "{{ handshake_story.tiers | selectattr('tier', 'equalto', tier | int) | first }}"
+handshake_runs_dir: "{{ vhs_root }}/.build/runs"
+handshake_approvals_dir: "{{ vhs_root }}/.secrets/approvals"
+handshake_vault_addr: "{{ vhs_cluster_addr }}"
+handshake_pg:
+  login_host: 127.0.0.1
+  login_port: "{{ vhs_pg_port }}"
+  login_db: marigold
+  ssl_mode: verify-full
+  ca_cert: "{{ vhs_ca }}"
