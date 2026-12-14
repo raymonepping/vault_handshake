@@ -91,3 +91,28 @@ export function usePoll<T>(url: () => string | null, everyMs = 2000) {
   return { data, error, refresh: tick };
 }
 
+
+// The runner on the Mac (scripts/runner.js), through the console: one poll,
+// shared by the page's Ask buttons. ask() starts make <action> as the
+// requester; the console refuses anyone else.
+export interface RunnerRun { id: number; action: string; state: string; started_at: string; duration_ms: number; exit_code: number | null; lines: string[] }
+export interface RunnerState { available: boolean; run: RunnerRun | null; error?: string; may_ask: boolean; requester: string }
+export function useRunner() {
+  const { data: runner, refresh } = usePoll<RunnerState>(() => '/api/runner', 2000);
+  const error = ref('');
+  const asking = ref(false);
+  const busy = computed(() => asking.value || runner.value?.run?.state === 'running');
+  async function ask(action: string) {
+    asking.value = true;
+    error.value = '';
+    try {
+      await $fetch(`/api/runner/${action}`, { method: 'POST' });
+      await refresh();
+    } catch (e: any) {
+      error.value = e?.data?.statusMessage || e?.statusMessage || 'the runner did not start it';
+    } finally {
+      asking.value = false;
+    }
+  }
+  return { runner, ask, busy, error };
+}

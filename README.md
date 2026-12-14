@@ -82,6 +82,12 @@ approver's seat opens Keycloak's own page for that person; their own token
 says yes. Without a browser: `HANDS=stagehand make tier2` and
 `make approve AS=alice RUN=<id>`.
 
+Or start a tier from the console itself: signed in as Sam, **Ask as Sam**
+runs `make tier<n>` on the Mac for the selected tier, and **Run the
+refusals** runs `make refusals`. A small runner (`scripts/runner.js`,
+started by `make up`) does the asking with Sam's own hand; if that hand has
+expired, the browser opens Keycloak for Sam as `make login` would.
+
 ## Daily
 
 ```bash

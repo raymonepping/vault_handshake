@@ -479,3 +479,30 @@ secret (R6c), Keycloak's internal HTTP listener (round 1, finding 11),
 Ansible's `FAILED - RETRYING` wording while a tier waits (prompt 06), the
 real browser login of `make login`, which needs a person at the Mac and
 was not run here.
+
+## Ask buttons: the console starts a tier (2026-12-14)
+
+The console can start `make tier1..3` and `make refusals` itself.
+`scripts/runner.js` (Node, standard library only; the Lab Index's host
+controller, cut down) runs on the Mac on `127.0.0.1:14304`. It needs a bearer
+token that is new on every start, refuses any `Origin` and any foreign
+`Host`, runs one of four fixed targets and one at a time, and stops a run
+after the quorum TTL plus ten minutes. `make up` (through `app-up.sh`)
+starts it, and `make down` stops it. The console's `POST
+/api/runner/<action>` allows only a session signed in as the requester. The
+run uses the requester's hand as the terminal does, so an expired hand
+opens Keycloak in the Mac's browser.
+
+- Built: `scripts/runner.js`, `scripts/runner.sh`, `make runner-start`,
+  `runner-stop`, `runner-status`; `ui/server/utils/runner.ts`,
+  `ui/server/api/runner/`; `AskButton.vue`, `RunnerStatus.vue`.
+- Tested: `scripts/runner.test.js` (token, Origin, Host, the fixed list,
+  one at a time, make's flags dropped) and `e2e/tests/runner.spec.ts`
+  (Ask as Sam runs tier 1 through the real runner and the receipt follows;
+  Alice sees the button off and the console answers her POST with 403).
+- Learned: rootless Podman reaches a port the Mac binds on `127.0.0.1`
+  through `host.containers.internal`, and the console (uid 1000) can read
+  the 0600 token through the directory mount.
+- Fixed on the way: `.state-empty` is a flex column, so inline `code` in
+  its text stacked one item per line; the swimlane and refusals empty
+  states now wrap their text in one span.

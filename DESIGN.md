@@ -40,7 +40,12 @@ keeps at WCAG AA (main.css lists the ratios; axe checks every page at
 2. **The swimlane**: lanes Person, Keycloak, Vault, Approvers, PostgreSQL in
    their own column; one chip per real event in log order, in a strip that
    scrolls sideways and follows the newest event unless the viewer scrolled
-   back; a side that hides events fades out. Each chip names its source and
+   back; a side that hides events fades out. Its header holds **Ask as Sam**
+   (ink, the page's primary action; `make tier<n>` in Engineer view), which
+   starts the selected tier on the Mac through the runner; below it, one
+   line says what the runner is doing (blue while it runs, green when done,
+   red when it failed). Signed in as anyone but the requester, the button is
+   off and says why. Without a runner it is not drawn. Each chip names its source and
    shows at most three lines (paths wrap after a slash); the full text is in
    its title and accessible name. "Replay at human speed" re-reveals the
    same events one by one and says that it is a replay.

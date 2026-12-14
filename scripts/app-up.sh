@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # scripts/app-up.sh [--recreate] (make app-up, phase 13): build the console
-# image if missing, start it, wait until it answers over HTTPS.
+# image if missing, start the runner (the console's Ask buttons, scripts/
+# runner.js), start the console, wait until it answers over HTTPS.
 set -euo pipefail
 # shellcheck source=scripts/common.sh
 source "$(dirname -- "$0")/common.sh"
@@ -12,8 +13,10 @@ if ! podman image exists "$prefix/ui:$tag"; then
   echo "app-up: $prefix/ui:$tag not found, building"
   ./scripts/app-build.sh
 fi
-# The bind-mounted run directory and layers file must exist before start.
-mkdir -p .build/runs
+# The bind-mounted run directories and layers file must exist before start.
+mkdir -p .build/runs .build/run/runner
+# Without the runner the console still works; only its Ask buttons are off.
+./scripts/runner.sh start || echo "app-up: the runner did not start; the console's Ask buttons stay off (make runner-start)" >&2
 [ -f .build/layers.json ] || ./scripts/layers.sh >/dev/null
 args=(up -d)
 [ "${1:-}" != --recreate ] || args+=(--force-recreate ui)

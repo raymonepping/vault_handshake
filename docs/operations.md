@@ -19,9 +19,9 @@ Every operation is a `make` target; `make help` lists them all.
 | Step | Command |
 | --- | --- |
 | Sam's hand (browser) | `make login` |
-| A tier | `make tier1`, `make tier2`, `make tier3` |
+| A tier | `make tier1`, `make tier2`, `make tier3`, or **Ask as Sam** in the console (signed in as Sam) |
 | Approve without the console | `make approve AS=alice RUN=<id>` |
-| The refusals | `make refusals` |
+| The refusals | `make refusals`, or **Run the refusals** in the console |
 | The runs, a receipt | `make runs`, `make receipt RUN=<id>` |
 | Back to the start | `make stage-reset CONFIRM=yes` |
 
@@ -45,5 +45,6 @@ that Vault has dropped the request and the run fails without a credential.
 | The seat sign-in shows the wrong person | it was opened in another console session: sign in again, press the seat again |
 | `make tier2` waits and then fails | nobody approved within 10 minutes; `make stage-reset CONFIRM=yes` |
 | `control group: invalid accessor` | the request expired |
+| The console has no Ask button | the runner is not running: `make runner-start` (`make runner-status`) |
 | The console shows nothing live | `make doctor` (the console must read the audit files and the PostgreSQL log) |
 | A Vault node restarts in a loop with 403 in its log | its seal token: `make seal-token-status`, `make seal-token-rotate NODE=<node>` |

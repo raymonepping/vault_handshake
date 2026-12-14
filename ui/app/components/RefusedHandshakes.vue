@@ -36,8 +36,13 @@ const rows = computed(() => [...pgRows.value, ...(props.file?.refusals ?? []).ma
 
 <template>
   <section class="vg-card" aria-labelledby="refused-title">
-    <h2 id="refused-title" class="vg-section-title">Refused handshakes</h2>
-    <p v-if="!rows.length" class="state-empty">None yet. <code class="hs-mono">make tier1</code> shows two from PostgreSQL, <code class="hs-mono">make refusals</code> the rest.</p>
+    <div class="head">
+      <h2 id="refused-title" class="vg-section-title">Refused handshakes</h2>
+      <slot name="ask" />
+    </div>
+    <p v-if="!rows.length" class="state-empty">
+      <span>None yet. <code class="hs-mono">make tier1</code> shows two from PostgreSQL, <code class="hs-mono">make refusals</code> the rest.</span>
+    </p>
     <ul v-else class="list">
       <li v-for="r in rows" :key="r.id + r.answer" class="row" :class="r.status === 200 ? 'hs-kind hs-kind--machine' : 'hs-kind hs-kind--refusal'">
         <div class="top"><strong>{{ r.id }}</strong><span class="layer">{{ LAYER[r.layer] ?? r.layer }}</span></div>
@@ -49,6 +54,8 @@ const rows = computed(() => [...pgRows.value, ...(props.file?.refusals ?? []).ma
 </template>
 
 <style scoped>
+.head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.head h2 { margin: 0; }
 .list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
 .row { padding: 10px 12px; }
 .top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }

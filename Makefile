@@ -36,7 +36,7 @@ endef
 	vault-platform platform app-up validate \
 	unseal vault-down vault-status vault-stepdown update upgrade vault-login seal-token-status seal-token-rotate root-regen root-revoke \
 	people-copy-password psql tf-plan-all boundary idempotency drift secret-scan \
-	story-check login tier1 tier2 tier3 refusals approve runs receipt stage-reset probe rehearsal show-ready \
+	story-check login tier1 tier2 tier3 refusals runner-start runner-stop runner-status approve runs receipt stage-reset probe rehearsal show-ready \
 	app-build app-down app-rebuild open \
 	up down verify lint test-unit ui-test e2e-install test-ui test-ui-headed test-ui-report screenshots layers \
 	doctor backup clean-slate $(addsuffix -logs,$(STACKS))
@@ -267,6 +267,15 @@ tier3: ## (changes state) Secret handshake: 2 of 3 approvers; replaces the payou
 
 refusals: ## Every refused handshake (R1 to R7) with the layer that refused
 	$(call run,ansible.sh refusals)
+
+runner-start: ## (changes state) The console's hand on the Mac: its Ask buttons start make tier1..3 and refusals (make up starts it)
+	$(call run,runner.sh start)
+
+runner-stop: ## (changes state) Stop the runner (a run in progress is stopped); the console's Ask buttons go off
+	$(call run,runner.sh stop)
+
+runner-status: ## Is the runner up and answering?
+	$(call run,runner.sh status)
 
 approve: ## (changes state) Approve a held run as a person, without the console: make approve AS=alice RUN=<id>
 	$(call run,approve.sh $(PERSON) $(RUN))

@@ -5,6 +5,11 @@ const tier = useTier();
 const route = useRoute();
 const router = useRouter();
 const { events } = useEvents();
+const { runner, ask, busy, error: askError } = useRunner();
+const askAs = computed(() => {
+  const who = runner.value?.requester;
+  return `Ask as ${(who && state.value?.people?.[who]?.name?.split(' ')[0]) || who || 'the requester'}`;
+});
 
 const { data: runs } = usePoll<any[]>(() => '/api/runs', 2000);
 const run = computed(() => (runs.value ?? []).filter((r) => r.tier === tier.value).at(-1) ?? null);
@@ -75,7 +80,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       <button type="button" class="secondary-button" @click="dismiss">Dismiss</button>
     </div>
 
-    <Swimlane :events="runEvents" :view="view" :tier="tier" />
+    <Swimlane :events="runEvents" :view="view" :tier="tier">
+      <template #ask>
+        <AskButton :runner="runner" :busy="busy" :action="`tier${tier}`" :label="askAs" :view="view" @ask="ask" />
+      </template>
+      <template #status>
+        <RunnerStatus :runner="runner" :error="askError" :view="view" :tier="tier" />
+      </template>
+    </Swimlane>
 
     <div class="grid3">
       <QuorumSeats :seats="seats" :view="view" :tier="tier" :group="tierInfo?.approver_group ?? null" :needed="tierInfo?.approvals ?? 0" />
@@ -83,7 +95,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       <BlastRadius :blast="state?.blast ?? null" />
     </div>
 
-    <RefusedHandshakes :file="state?.refusals ?? null" :stream="events" :view="view" />
+    <RefusedHandshakes :file="state?.refusals ?? null" :stream="events" :view="view">
+      <template #ask>
+        <AskButton :runner="runner" :busy="busy" action="refusals" label="Run the refusals" :view="view" @ask="ask" />
+      </template>
+    </RefusedHandshakes>
     <ReceiptCard :run="run?.run ?? null" :status="run?.status ?? null" :view="view" />
   </div>
 </template>

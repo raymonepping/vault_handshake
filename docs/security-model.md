@@ -14,6 +14,7 @@ Every claim here is checked by `make boundary`, `make rehearsal` or
 | Ansible, setup phases | scoped tokens `ansible-seal`, `ansible-platform` | init, unseal, root rotation, the console token, revoke the tier leases on reset | read a credential, approve, unwrap, write a policy |
 | Terraform | scoped tokens `tf-seal`, `tf-platform` | declare mounts, roles, policies, the EGP, identity | use any of it |
 | The console | its own token `hs-console`; Vault-issued PostgreSQL user `observer` | look up requests and leases, read the eight tables | a tier credential, authorize, unwrap, revoke |
+| The runner (`scripts/runner.js`, on the Mac) | the console, with a bearer token new on every runner start (`.build/run/runner/`, 0600) | start `make tier1`, `tier2`, `tier3` or `refusals`, one at a time, when the console's signed-in person is the requester | any other target or argument; a request from a browser (any `Origin`); a foreign `Host` |
 | Vault | | every decision and the audit record | |
 
 No root token is valid after bootstrap. No tool token can rewrite its own
@@ -56,6 +57,14 @@ policy (`make boundary`).
   (measured). It is not published on the Mac; every client of the realm
   (Vault, the console, the scripts, the browser) uses
   `https://keycloak.localhost:14302`.
+- **The runner acts with the requester's hand.** The console's Ask buttons
+  start `make tier<n>` on the Mac, and that run uses
+  `.secrets/hands/<requester>` as the terminal does. The console allows it
+  only for a session signed in as the requester; the runner itself only
+  checks its bearer token. It listens on `127.0.0.1:14304`, but any
+  container on the Podman machine can reach that port, so the token is the
+  boundary. Its output reaches a browser only through the console's
+  redactor.
 - **The approver decides alone.** The lab proves that the right people said
   yes, not that the change was a good idea.
 

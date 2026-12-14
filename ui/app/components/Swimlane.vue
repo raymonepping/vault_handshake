@@ -93,17 +93,19 @@ const elapsed = (e: HsEvent) => {
         </div>
       </div>
       <div class="swim-actions">
+        <slot name="ask" />
         <button v-if="!replaying" type="button" class="secondary-button" :disabled="!events.length" @click="replay">Replay at human speed</button>
         <button v-else type="button" class="secondary-button" @click="stop()">Back to live</button>
       </div>
     </div>
+    <slot name="status" />
     <p v-if="replaying" class="inline-notice replay-note" role="status">
       Replay: {{ shown }} of {{ events.length }} events, in the order the logs recorded them. Real events land milliseconds apart; this
       shows them one by one.
     </p>
     <p v-if="!events.length" class="state-empty">
-      Nothing on this tier yet. In a terminal: <code class="hs-mono">make tier{{ tier }}</code>, and this fills in as Vault,
-      Keycloak and PostgreSQL write their logs.
+      <span>Nothing on this tier yet. Press Ask above, or in a terminal: <code class="hs-mono">make tier{{ tier }}</code>. This fills in as
+      Vault, Keycloak and PostgreSQL write their logs.</span>
     </p>
     <div v-else class="swim-body">
       <ol class="lane-names" aria-hidden="true">
@@ -134,6 +136,7 @@ const elapsed = (e: HsEvent) => {
 <style scoped>
 .swim-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 12px; }
 .swim-head h2 { margin: 0 0 6px; }
+.swim-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .replay-note { margin: 0 0 12px; }
 /* Lane names sit in their own column beside the scrolling strip (a sticky
    grid item cannot leave its cell); fixed row heights keep the rows aligned. */

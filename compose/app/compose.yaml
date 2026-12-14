@@ -9,6 +9,8 @@
 # client secret, the three Vault audit logs and PostgreSQL's jsonlog, the run
 # files and layers Ansible and make write, the story. It holds no token of a
 # person except an approver's, server side, while their approval is needed.
+# It reaches the runner on the Mac (scripts/runner.js) with the runner's
+# bearer token, to start make tier1..3 or refusals for the requester.
 # Images: make app-build.
 
 services:
@@ -55,6 +57,8 @@ services:
       LAYERS_FILE: /build/layers.json
       STORY_FILE: /app/config/story.json
       SESSION_IDLE_SECONDS: "${VHS_SESSION_IDLE}"
+      RUNNER_URL: http://host.containers.internal:${VHS_PORT_RUNNER}
+      RUNNER_TOKEN_FILE: /run/vhs-runner/runner.token
       NODE_EXTRA_CA_CERTS: /etc/vhs/ca-chain.pem
     ports: ["127.0.0.1:${VHS_PORT_WEB}:8443"]
     volumes:
@@ -65,6 +69,7 @@ services:
       - ../../config/story.json:/app/config/story.json:ro
       - ../../.build/runs:/runs:ro                                                   # D15
       - ../../.build/layers.json:/build/layers.json:ro
+      - ../../.build/run/runner:/run/vhs-runner:ro   # the runner's token; a dir, so a restart's new file is seen
       - vault-1-audit:/audit/vault-1:ro
       - vault-2-audit:/audit/vault-2:ro
       - vault-3-audit:/audit/vault-3:ro

@@ -8,9 +8,10 @@ set -euo pipefail
 # shellcheck source=scripts/common.sh
 source "$(dirname -- "$0")/common.sh"
 podman info >/dev/null 2>&1 || die "down: Podman does not answer (is the machine running?); nothing was stopped"
+"$VHS_ROOT/scripts/runner.sh" stop >/dev/null
 for stack in app data identity vault seal; do
   "$VHS_ROOT/scripts/compose.sh" "$stack" stop >/dev/null 2>&1 || true
 done
 left=$(podman ps --filter name=^vhs- --filter status=running --format '{{.Names}}' | paste -sd' ' -)
 [ -z "$left" ] || die "down: still running: $left (podman logs <name>, then make down again)"
-echo "down: console, postgres, keycloak, openldap, vault-1..3 and vault-s stopped; every vhs- volume kept (make up starts it again)"
+echo "down: runner, console, postgres, keycloak, openldap, vault-1..3 and vault-s stopped; every vhs- volume kept (make up starts it again)"

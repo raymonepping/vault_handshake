@@ -28,6 +28,8 @@ export const cfg = {
   quorumTtl: Number(env('VHS_QUORUM_TTL', '600')),
   sessionIdle: Number(env('SESSION_IDLE_SECONDS', '14400')),
   sessionMax: Number(env('SESSION_MAX_SECONDS', '43200')),
+  runnerUrl: env('RUNNER_URL'), // the console's hand on the Mac (scripts/runner.js)
+  runnerTokenFile: env('RUNNER_TOKEN_FILE', '/run/vhs-runner/runner.token'),
 };
 
 // A secret file, re-read when it changes on disk (Ansible writes in place).

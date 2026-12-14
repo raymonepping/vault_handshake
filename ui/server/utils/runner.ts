@@ -1,0 +1,30 @@
+// server/utils/runner.ts: the console's line to the runner on the Mac
+// (scripts/runner.js), which starts make tier1..3 or refusals. Bearer token
+// from the mounted file, read per call (a runner restart writes a new one).
+// Output lines pass redactString before they reach a browser.
+import { redactString } from '../lib/redact.ts';
+
+export const RUNNER_ACTIONS = ['tier1', 'tier2', 'tier3', 'refusals'] as const;
+export type RunnerAction = (typeof RUNNER_ACTIONS)[number];
+export interface RunnerRun { id: number; action: RunnerAction; state: string; started_at: string; duration_ms: number; exit_code: number | null; lines: string[] }
+
+export async function runnerCall(method: 'GET' | 'POST', path: string): Promise<{ status: number; run: RunnerRun | null; error?: string }> {
+  if (!cfg.runnerUrl) return { status: 503, run: null, error: 'no runner configured' };
+  const ac = new AbortController();
+  // A referenced timer, not AbortSignal.timeout: that one can fail to fire.
+  const timer = setTimeout(() => ac.abort(), 4000);
+  try {
+    const r = await fetch(`${cfg.runnerUrl}${path}`, { method, headers: { authorization: `Bearer ${secretFile(cfg.runnerTokenFile)}` }, signal: ac.signal });
+    const body = (await r.json()) as { run?: RunnerRun | null; error?: string };
+    const run = body.run ? { ...body.run, lines: body.run.lines.map(redactString) } : null;
+    return { status: r.status, run, error: body.error };
+  } catch (e) {
+    return { status: 503, run: null, error: `the runner does not answer (make runner-start): ${(e as Error).name}` };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Only the story's requester asks: the run uses their hand, so the person
+// pressing the button must be them.
+export const mayAsk = (person: string) => person === getStory().requester;
