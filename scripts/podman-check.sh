@@ -63,7 +63,9 @@ if [ "$(uname -s)" = "Darwin" ]; then
 fi
 
 echo "Host tools"
-for tool in vault terraform ansible-playbook jq openssl curl ssh-keygen node npm; do
+# Ansible itself comes from the project venv (make ansible-deps), which needs
+# a Python 3.12 to 3.14; a global ansible-playbook is not used.
+for tool in vault terraform jq openssl curl ssh-keygen node npm; do
   if command -v "$tool" >/dev/null 2>&1; then
     echo "  $tool: $(command -v "$tool")"
   else
@@ -71,6 +73,17 @@ for tool in vault terraform ansible-playbook jq openssl curl ssh-keygen node npm
     failed=1
   fi
 done
+
+py=""
+for c in python3.14 python3.13 python3.12; do
+  if command -v "$c" >/dev/null 2>&1; then py=$(command -v "$c") && break; fi
+done
+if [ -n "$py" ]; then
+  echo "  python for .venv: $py"
+else
+  echo "  ERROR: no Python 3.12 to 3.14 for the Ansible venv (brew install python@3.14)" >&2
+  failed=1
+fi
 
 [ "$failed" -eq 0 ] || exit 1
 echo "OK: vault_handshake can use Podman."

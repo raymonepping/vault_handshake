@@ -443,3 +443,14 @@ scripts round 1 only grepped for identity names (a sweep for markers,
 
 Results: `make verify` 68 of 68 (156 s), `make test-ui` 15 of 15 (78 s),
 stage reset.
+
+### Round 3
+
+The copied host checks, read in full. One finding, fixed:
+
+14. `make check` demanded a global `ansible-playbook` (this lab runs Ansible
+    from its own venv) and did not check for the Python 3.12 to 3.14 that
+    `make ansible-deps` needs. It now checks the Python instead.
+
+Results: `make check` OK, `make verify` 68 of 68 (156 s), `make test-ui` 15
+of 15 (81 s), stage reset.
