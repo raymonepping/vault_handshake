@@ -144,6 +144,8 @@ check "make stage-reset: the stage as the show starts it" env CONFIRM=yes ./scri
 check "the rows are back" test "$(psqlq "select price_eur from ops.fares where route='HARBOUR-ISLAND'")" = 12.50
 curl -s --cacert "$VAULT_CACERT" -b "$jar" -X POST -H "Origin: $web" -o /dev/null "$web/api/auth/logout" || true
 rm -f "$jar"
+# The stage-hand hand goes too: the show's first make tier opens the browser.
+check "the rehearsal's stage-hand hand is revoked and forgotten" ./scripts/login.sh --forget sam
 
 echo
 echo "rehearsal: $pass passed, $fail failed in $(($(date +%s) - t0))s"

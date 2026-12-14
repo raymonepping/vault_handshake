@@ -6,7 +6,6 @@ const props = defineProps<{
   ghost: { username: string; group: string; sessions: number; lease: { ttl: number; expire_time: string } | null } | null;
   tier: number;
   status: string | null;
-  view: 'eng' | 'exec';
 }>();
 const MAX = 300; // VHS_CRED_TTL: a tier credential's default lifetime
 const pct = computed(() => (props.ghost?.lease ? Math.max(0, Math.min(100, (props.ghost.lease.ttl / MAX) * 100)) : 0));

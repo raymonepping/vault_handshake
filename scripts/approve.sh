@@ -22,9 +22,16 @@ acc=$(jq -r '.accessor // empty' "$f")
 [ -n "$acc" ] || die "approve: run $run was never held (tier $(jq -r .tier "$f"): identity alone)"
 ns=$(vhs_conf VHS_NAMESPACE)
 vault_active
-person_login "$person"
-tok=$VAULT_TOKEN
-unset VAULT_TOKEN
+kept="$VHS_ROOT/.secrets/approvals/$run/$person"
+# A token already kept for this run says yes again (Vault counts it once);
+# a second login would leave the first token behind, unrevoked.
+if [ -s "$kept" ] && vcurl "$(cat "$kept")" -sf -o /dev/null --cacert "$VAULT_CACERT" -H "X-Vault-Namespace: $ns" "$VAULT_ADDR/v1/auth/token/lookup-self"; then
+  tok=$(cat "$kept")
+else
+  person_login "$person"
+  tok=$VAULT_TOKEN
+  unset VAULT_TOKEN
+fi
 body=$(jq -nc --arg a "$acc" '{accessor: $a}' | vcurl "$tok" -sS --cacert "$VAULT_CACERT" -H "X-Vault-Namespace: $ns" \
   -w '\n%{http_code}' --data @- "$VAULT_ADDR/v1/sys/control-group/authorize")
 code=$(tail -1 <<<"$body")

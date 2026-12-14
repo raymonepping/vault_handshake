@@ -25,6 +25,8 @@ export class Sessions {
 
   create(s: Omit<Session, 'id' | 'created' | 'seen'>): Session {
     const now = Date.now();
+    // Abandoned sessions go here, not only when someone touches them again.
+    for (const [id, row] of this.rows) if (now - row.seen > this.idleMs || now - row.created > this.maxMs) this.rows.delete(id);
     const row = { ...s, id: randomToken(32), created: now, seen: now };
     this.rows.set(row.id, row);
     return row;

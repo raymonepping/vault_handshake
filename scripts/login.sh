@@ -12,11 +12,19 @@
 #              door without a person at the keyboard.
 # Prints the entity, its identity policies and the accessor's fingerprint,
 # never the token. FORCE=1 logs in again even when the hand still works.
+# --forget <person>: revoke the hand (revoke-self) and delete its file; the
+# rehearsal and the e2e suite forget the stage-hand hand they made, so the
+# show's first `make tier` still opens the browser.
 set -euo pipefail
 umask 077
 # shellcheck source=scripts/common.sh
 source "$(dirname -- "$0")/common.sh"
 cd "$VHS_ROOT"
+forget=false
+if [ "${1:-}" = --forget ]; then
+  forget=true
+  shift
+fi
 person=${1:-sam}
 [[ "$person" =~ ^[a-z][a-z0-9-]{1,31}$ ]] || die "login: not a person: $person"
 jq -e --arg p "$person" '.people | has($p)' config/story.json >/dev/null || die "login: $person is not in config/story.json"
@@ -32,7 +40,19 @@ lookup() { # prints lookup-self JSON for the token in $file, or fails
   vcurl "$(cat "$file")" -sf --cacert "$VAULT_CACERT" -H "X-Vault-Namespace: $ns" "$VAULT_ADDR/v1/auth/token/lookup-self"
 }
 
-if [ "${FORCE:-0}" != 1 ] && info_json=$(lookup) && [ "$(jq -r '.data.ttl' <<<"$info_json")" -gt 120 ]; then
+if [ "$forget" = true ]; then
+  if [ -s "$file" ]; then
+    vcurl "$(cat "$file")" -s -o /dev/null --cacert "$VAULT_CACERT" -H "X-Vault-Namespace: $ns" -X POST "$VAULT_ADDR/v1/auth/token/revoke-self" || true
+    rm -f "$file"
+  fi
+  echo "login: $person holds no hand now"
+  exit 0
+fi
+
+# A held tier waits up to the quorum TTL before it collects, so a hand is
+# reused only if it outlives that wait with room to spare.
+need=$(($(vhs_conf VHS_QUORUM_TTL) + 120))
+if [ "${FORCE:-0}" != 1 ] && info_json=$(lookup) && [ "$(jq -r '.data.ttl' <<<"$info_json")" -gt "$need" ]; then
   echo "login: $person's hand still works ($(jq -r '.data.ttl' <<<"$info_json") s left); FORCE=1 to log in again"
   exit 0
 fi

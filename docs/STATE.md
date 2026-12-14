@@ -381,3 +381,46 @@ What was built, deferred and learned per build prompt. Read this first.
   nothing, `make clean-slate CONFIRM=vhs && make lab` 270 s with every gate
   green (identity-up 111 s, bootstrap 35 s, data-up 34 s), then `make
   verify` 68 of 68 in 152 s.
+
+## Prompt 99: clean loop (2026-12-14)
+
+Round 0: the whole build committed and pushed, `72b75e1` (244 files, nothing
+private; commit_gh's staged gitleaks scan clean).
+
+### Round 1
+
+Reviews: ponytail-audit (whole repo), ponytail-review (the last commit),
+backend-design:audit (`ui/server/`, the `handshake` role),
+backend-design:security-discipline. Eleven findings, all fixed:
+
+1. A reused hand could expire while a tier waited for its quorum:
+   `login.sh` now reuses a hand only if it outlives the quorum TTL plus 120 s.
+2. A second `make approve` by the same person left the first token
+   unrevoked: a kept token that still looks up says yes again.
+3. Every open receipt re-read the whole audit and PostgreSQL logs every
+   5 s: a finished run's receipt is fetched once and cached on the server
+   once all its links match.
+4. The Vault client's failover had no test: two local servers, the first
+   with nothing listening (3 new tests, 24 of 24).
+5. Dead code from the template: `probe-lib.sh` `login()`, `b64()`,
+   `short()`; `fmtTime`; an unused `view` prop.
+6. Abandoned console sessions were only removed when touched: swept on
+   create (tested).
+7. After `make show-ready`, the rehearsal's stage-hand hand made the show's
+   first `make tier` skip the browser login: `login.sh --forget`, called by
+   the rehearsal and the e2e teardown (checked: no hand left after either).
+8. A second press of the same seat left the first approver token
+   unrevoked: the console says yes again with a kept token that still looks
+   up.
+9. A failed revoke of a refused approver's token was swallowed: logged.
+10. `/api/status` called Vault and Keycloak without a timeout: 5 s each.
+11. The realm allowed plain HTTP (`sslRequired=NONE`): now `ALL`, set on
+    every bootstrap. **Measured:** a password grant to the internal HTTP
+    listener (`keycloak:8080`) is still processed, so this is recorded as a
+    residual in `docs/security-model.md` (not published; every client uses
+    HTTPS). Not a to-do: closing it means turning off that listener (moving
+    the healthcheck to the management port and kcadm to HTTPS with the lab
+    CA); left for a deliberate change.
+
+Results: `make verify` 68 of 68 (154 s), `make test-ui` 15 of 15 (78 s),
+stage reset.

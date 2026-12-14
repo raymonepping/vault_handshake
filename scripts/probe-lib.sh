@@ -17,10 +17,7 @@ api() {
   ERR=$(jq -r '.errors[0] // .data.error // empty' <<<"$BODY" 2>/dev/null | tr '\n\t' '  ' | tr -s ' ' | sed 's/ *$//' || true)
 }
 
-b64() { printf '%s' "$1" | base64; }
 
-# A ciphertext shortened to its version prefix and 8 characters.
-short() { sed -E 's/^(vault:v[0-9]+:)(.{8}).*/\1\2.../' <<<"$1"; }
 
 row() { # <case> <act> <call> <expected> <answer> <yes|no>
   printf '| %s | %s | `%s` | %s | %s | %s |\n' "$1" "$2" "$3" "$4" "$(tr '|\n\t' '/  ' <<<"$5" | cut -c1-220)" "$6" >>"$ROWS"

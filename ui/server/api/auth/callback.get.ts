@@ -31,12 +31,20 @@ export default defineEventHandler(async (event) => {
   }
   const run = readRun(st.run ?? '');
   if (!run?.accessor) return back('the run is gone');
-  const login = await vault.call('', 'POST', 'auth/jwt/login', { role: 'person', jwt: tokens.access_token });
-  if (login.status !== 200) {
-    log('seat.vault_login_refused', { run: run.run, person: who.person, status: login.status });
-    return back(`Vault: ${login.status} ${login.said}`);
+  // A token already kept for this seat says yes again (Vault counts it once);
+  // a second Vault login would leave the first token behind, unrevoked.
+  const kept = keptApprovals.get(run.run)?.get(who.person);
+  let token: string;
+  if (kept && (await vault.call(kept.token, 'GET', 'auth/token/lookup-self').catch(() => null))?.status === 200) {
+    token = kept.token;
+  } else {
+    const login = await vault.call('', 'POST', 'auth/jwt/login', { role: 'person', jwt: tokens.access_token });
+    if (login.status !== 200) {
+      log('seat.vault_login_refused', { run: run.run, person: who.person, status: login.status });
+      return back(`Vault: ${login.status} ${login.said}`);
+    }
+    token = login.body.auth.client_token;
   }
-  const token: string = login.body.auth.client_token;
   const a = await vault.call(token, 'POST', 'sys/control-group/authorize', { accessor: run.accessor });
   log('seat.authorize', { run: run.run, person: who.person, status: a.status, approved: a.body?.data?.approved ?? null });
   if (a.status === 200) {
@@ -45,7 +53,10 @@ export default defineEventHandler(async (event) => {
     keptApprovals.get(run.run)!.set(who.person, { token, until });
     return back(`Vault: 200, approved=${String(a.body?.data?.approved)}`);
   }
-  // Nothing to keep: sign that token out at once.
-  await vault.call(token, 'POST', 'auth/token/revoke-self').catch(() => null);
+  // Nothing to keep: sign that token out at once (a kept one stays kept).
+  if (!kept || kept.token !== token) {
+    const r = await vault.call(token, 'POST', 'auth/token/revoke-self').catch((e: Error) => ({ status: 0, said: e.message }));
+    if (r.status !== 204) log('seat.revoke_failed', { run: run.run, person: who.person, status: r.status });
+  }
   return back(`Vault: ${a.status} ${a.said}`);
 });

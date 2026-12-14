@@ -71,8 +71,11 @@ mapper_exists() { # client_uuid mapper_name
 ensure_realm() {
   if "$KC" get "realms/$REALM" >/dev/null 2>&1; then
     echo "  = realm exists: $REALM"
+    # HTTPS for every client, also inside the network
+    # the network); everyone else must use HTTPS. Set on every run.
+    "$KC" update "realms/$REALM" -s sslRequired=ALL
   else
-    "$KC" create realms -s realm="$REALM" -s enabled=true -s sslRequired=NONE \
+    "$KC" create realms -s realm="$REALM" -s enabled=true -s sslRequired=ALL \
       -s accessTokenLifespan=300 -s ssoSessionIdleTimeout=14400 -s ssoSessionMaxLifespan=43200
     echo "  + realm created: $REALM"
   fi

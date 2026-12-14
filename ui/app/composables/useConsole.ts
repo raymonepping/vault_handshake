@@ -91,4 +91,3 @@ export function usePoll<T>(url: () => string | null, everyMs = 2000) {
   return { data, error, refresh: tick };
 }
 
-export const fmtTime = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '');

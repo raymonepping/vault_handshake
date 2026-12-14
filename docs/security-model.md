@@ -50,6 +50,12 @@ policy (`make boundary`).
   approval.
 - **A requester can revoke another requester's tier lease** (the revoke paths
   are per tier role, not per owner): sabotage, not escalation.
+- **Keycloak's plain HTTP listener** (`keycloak:8080`, for its healthcheck
+  and kcadm) is reachable from any container on `vhs-internal`, and it still
+  processes a password grant although the realm says `sslRequired=ALL`
+  (measured). It is not published on the Mac; every client of the realm
+  (Vault, the console, the scripts, the browser) uses
+  `https://keycloak.localhost:14302`.
 - **The approver decides alone.** The lab proves that the right people said
   yes, not that the change was a good idea.
 

@@ -4,7 +4,23 @@
 <script setup lang="ts">
 const props = defineProps<{ run: string | null; status: string | null; view: 'eng' | 'exec' }>();
 const done = computed(() => props.run && props.status && ['done', 'failed'].includes(props.status));
-const { data: r, error } = usePoll<any>(() => (done.value ? `/api/runs/${props.run}/receipt` : null), 5000);
+// A finished run's receipt never changes: fetch it once per run.
+const r = ref<any>(null);
+const error = ref('');
+watch(
+  () => (done.value ? props.run : null),
+  async (run) => {
+    r.value = null;
+    error.value = '';
+    if (!run) return;
+    try {
+      r.value = await $fetch(`/api/runs/${run}/receipt`);
+    } catch (e: any) {
+      error.value = e?.statusMessage || e?.message || 'unavailable';
+    }
+  },
+  { immediate: true },
+);
 const show = (v: unknown) => (v === undefined || v === null ? '?' : String(v));
 </script>
 
