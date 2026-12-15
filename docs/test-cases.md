@@ -45,6 +45,7 @@ The lab shows R6c on purpose: whoever holds an approved wrapping token
 can collect the credential once. The protection is that only Sam's Ansible
 run ever holds it (memory, `no_log`), approvers and the console get only the
 accessor, and the run collects it within about two seconds of the quorum.
+If someone collects it first anyway, E8 is what happens.
 
 ## More measured edges
 
@@ -57,3 +58,4 @@ accessor, and the run collects it within about two seconds of the quorum.
 | E5 | The console's token: unwrap | 403 | P63 |
 | E6 | The console's token: `database/creds/observer` | 200 (the live grid) | P64 |
 | E7 | Sam on `oidc/` (browser login) and on `jwt/` (stage-hand) | the same entity; `identity_policies` from the internal group | P10 to P13 |
+| E8 | Someone else collects Sam's approved handshake first (R6c), then Sam's run tries | Sam's unwrap: 400 `wrapping token is not valid or does not exist`; the run revokes every lease on the tier's path, records `intercepted`, fails with INTERCEPTED; no tier user alive; the receipt names the other unwrap | `make rehearsal` |

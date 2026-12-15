@@ -39,9 +39,15 @@ policy (`make boundary`).
 
 - **A wrapping token is a bearer secret.** Whoever holds an approved wrapping
   token can collect the credential once, even with no Vault token of their
-  own (refusal R6c, probe P37). The protection is that it never leaves the
-  requester's Ansible run: it is held in memory under `no_log`; the run file,
-  the console and the approvers only ever see the accessor.
+  own (refusal R6c, probe P37). Vault leaves this to possession by design;
+  stealing it takes the same access as stealing the requester's own token,
+  which can do more. The protection is that it never leaves the requester's
+  Ansible run: it is held in memory under `no_log`; the run file, the
+  console and the approvers only ever see the accessor. If someone collects
+  it first anyway, the run gets `wrapping token is not valid or does not
+  exist` after an approved request, revokes every lease on that tier's path
+  (`sys/leases/revoke-prefix`), records `intercepted` and fails loudly; the
+  receipt names the other unwrap (`make rehearsal` stages it).
 - **The stage-hand client** (`handshake-stagehand`, direct grants) exists for
   `make rehearsal`, `make approve` and `HANDS=stagehand`. It is lab-only;
   a production realm would not have it.
@@ -50,7 +56,9 @@ policy (`make boundary`).
   request expires, because revoking an approver's token deletes the
   approval.
 - **A requester can revoke another requester's tier lease** (the revoke paths
-  are per tier role, not per owner). That allows sabotage but no escalation.
+  are per tier role, not per owner), and on tiers 2 and 3 every lease on the
+  path at once (`revoke-prefix` with `sudo`, for the interception alarm). That
+  allows sabotage but no escalation.
 - **Keycloak's plain HTTP listener** (`keycloak:8080`, for its healthcheck
   and kcadm) is reachable from any container on `vhs-internal`, and it still
   processes a password grant although the realm says `sslRequired=ALL`

@@ -3,7 +3,7 @@
      whether it matched. Export as JSON or Markdown. -->
 <script setup lang="ts">
 const props = defineProps<{ run: string | null; status: string | null; view: 'eng' | 'exec' }>();
-const done = computed(() => props.run && props.status && ['done', 'failed'].includes(props.status));
+const done = computed(() => props.run && props.status && ['done', 'failed', 'intercepted'].includes(props.status));
 // A finished run's receipt never changes: fetch it once per run.
 const r = ref<any>(null);
 const error = ref('');
@@ -44,6 +44,10 @@ const show = (v: unknown) => (v === undefined || v === null ? '?' : String(v));
         <div><dt>Change</dt><dd v-if="r.change">{{ r.change.table }}: <span class="hs-mono">{{ show(r.change.before) }}</span> to <span class="hs-mono">{{ show(r.change.after) }}</span></dd><dd v-else>no change_log row</dd></div>
         <div v-if="view === 'eng'"><dt>Database user</dt><dd class="hs-mono">{{ r.credential.username }}</dd></div>
         <div><dt>Outcome</dt><dd>{{ r.status }}</dd></div>
+        <div v-if="r.interception" class="intercepted">
+          <dt>Collected by someone else</dt>
+          <dd>at {{ r.interception.at.slice(11, 19) }} UTC, by {{ r.interception.by }}<template v-if="view === 'eng'">; lease <span class="hs-mono">{{ r.interception.lease_id }}</span>, revoked with every lease on its path</template></dd>
+        </div>
       </dl>
       <h3 class="links-title">How the sources were joined</h3>
       <ul class="links">
@@ -64,6 +68,8 @@ const show = (v: unknown) => (v === undefined || v === null ? '?' : String(v));
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 18px; margin: 0 0 14px; }
 .facts dt { font-size: 12px; color: var(--vg-text-muted); }
 .facts dd { margin: 2px 0 0; font-weight: 600; color: var(--vg-text-primary); overflow-wrap: anywhere; }
+.facts .intercepted { grid-column: 1 / -1; }
+.facts .intercepted dd { color: var(--hs-refusal); }
 .links-title { font-size: 14px; margin: 0 0 8px; color: var(--vg-text-secondary); }
 .links { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px; }
 .links li { padding: 6px 10px; font-size: 13px; }

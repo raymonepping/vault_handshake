@@ -101,6 +101,8 @@ people_checks=(
   "sam|database/creds/tier3-payout|allow:read"
   "sam|database/creds/observer|deny:read"
   "sam|sys/control-group/authorize|deny:update"
+  "sam|sys/leases/revoke-prefix/database/creds/tier3-payout|allow:update"
+  "alice|sys/leases/revoke-prefix/database/creds/tier3-payout|deny:update"
   "sam|database/roles/tier1-flags|deny:update"
   "sam|sys/policies/acl/hs-requester|deny:update"
   "alice|sys/control-group/authorize|allow:update"

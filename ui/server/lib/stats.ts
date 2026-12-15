@@ -9,7 +9,8 @@ import type { HsEvent } from './events.ts';
 
 type Outcome = 'done' | 'running' | 'expired' | 'failed';
 
-const outcomeOf = (status: string): Outcome => (status === 'done' ? 'done' : status === 'expired' ? 'expired' : status === 'failed' ? 'failed' : 'running');
+// An interception counts as failed: the run did not make its change.
+const outcomeOf = (status: string): Outcome => (status === 'done' ? 'done' : status === 'expired' ? 'expired' : ['failed', 'intercepted'].includes(status) ? 'failed' : 'running');
 const secs = (from?: string, to?: string) => (from && to ? Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 1000)) : null);
 
 export interface Refusal { id: string; layer: string }

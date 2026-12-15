@@ -115,12 +115,59 @@
               approvers: "{{ handshake_wait.data.data.authorizations | default([], true) | map(attribute='entity_name') | list }}"
               at: { approved: "{{ lookup('ansible.builtin.pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}" }
 
-        - name: Collect the approved handshake (unwrap, once)
-          community.hashi_vault.vault_write:
-            path: sys/wrapping/unwrap
-            data: { token: "{{ handshake_req.data.wrap_info.token }}" }
-          register: handshake_unwrapped
+        # make rehearsal only (VHS_REHEARSE_INTERCEPTION=1): someone else collects
+        # first, with the wrapping token alone (R6c), so the run below meets
+        # the interception it must survive. Nothing of what it collects is kept.
+        - name: "Rehearsal: someone else collects the approved handshake first"
+          when: lookup('ansible.builtin.env', 'VHS_REHEARSE_INTERCEPTION') == '1'
+          ansible.builtin.uri:
+            url: "{{ handshake_vault_addr }}/v1/sys/wrapping/unwrap"
+            method: POST
+            ca_path: "{{ vhs_ca }}"
+            headers:
+              X-Vault-Token: "{{ handshake_req.data.wrap_info.token }}"
+              X-Vault-Namespace: "{{ vhs_namespace }}"
           no_log: true
+
+        - name: Collect the approved handshake
+          block:
+            - name: Collect the approved handshake (unwrap, once)
+              community.hashi_vault.vault_write:
+                path: sys/wrapping/unwrap
+                data: { token: "{{ handshake_req.data.wrap_info.token }}" }
+              register: handshake_unwrapped
+              no_log: true
+          rescue:
+            # After an approved request, "not valid or does not exist" means the
+            # token was used, and only this run ever held it: someone took it.
+            # Kill every lease on the tier's path (the thief's user dies with
+            # them), say so in the run file, and fail loudly.
+            - name: Was it collected by someone else?
+              ansible.builtin.set_fact:
+                handshake_intercepted: "{{ 'wrapping token is not valid or does not exist' in (ansible_failed_result.msg | default('') | string) }}"
+
+            - name: Not an interception
+              when: not handshake_intercepted
+              ansible.builtin.fail:
+                msg: "{{ handshake_run.run }}: collecting the approved handshake failed: {{ ansible_failed_result.msg | default('unknown error') }}"
+
+            - name: Revoke every lease on database/creds/{{ handshake_tier.db_role }}
+              community.hashi_vault.vault_write:
+                path: "sys/leases/revoke-prefix/database/creds/{{ handshake_tier.db_role }}"
+
+            - name: Record the interception
+              ansible.builtin.include_tasks: record.yml
+              vars:
+                handshake_update:
+                  status: intercepted
+                  at: { intercepted: "{{ lookup('ansible.builtin.pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}" }
+
+            - name: Somebody else collected it
+              ansible.builtin.fail:
+                msg: >-
+                  {{ handshake_run.run }}: INTERCEPTED. The approved handshake was already collected by someone else.
+                  Every lease on database/creds/{{ handshake_tier.db_role }} is revoked, so that credential is gone too.
+                  The receipt names the other unwrap: make receipt RUN={{ handshake_run.run }}
 
     - name: The credential
       ansible.builtin.set_fact:

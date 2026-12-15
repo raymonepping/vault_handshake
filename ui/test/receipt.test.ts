@@ -70,3 +70,20 @@ test('a session ends on idle, on its maximum and on sign-out', async () => {
   assert.equal(s.get(b.id), null);
   assert.equal(s.get(undefined), null);
 });
+
+test('an intercepted run names the other unwrap: the successful one after the hold, before the run noticed', () => {
+  const held: RunFile = {
+    run: 'hs-20261215100000-beef', tier: 2, name: 'Handshake', requester: 'sam', db_role: 'tier2-fares', table: 'fares',
+    approvals_needed: 1, approvers: ['alice'], status: 'intercepted', accessor: 'acc',
+    at: { requested: '2026-12-15T10:00:00Z', held: '2026-12-15T10:00:01Z', approved: '2026-12-15T10:00:20Z', intercepted: '2026-12-15T10:00:21Z' },
+  };
+  const entries = [
+    { type: 'response', time: '2026-12-15T09:59:00Z', path: 'sys/wrapping/unwrap', lease_id: 'database/creds/tier2-fares/OLD' },
+    { type: 'response', time: '2026-12-15T10:00:15Z', path: 'sys/control-group/authorize', person: 'alice' },
+    { type: 'response', time: '2026-12-15T10:00:20.4Z', path: 'sys/wrapping/unwrap', lease_id: 'database/creds/tier2-fares/THIEF' },
+  ];
+  const r = buildReceipt(held, entries, [], null, 'price_eur');
+  assert.match(r.headline, /someone else collected sam's approved handshake/);
+  assert.deepEqual(r.interception, { at: '2026-12-15T10:00:20.4Z', lease_id: 'database/creds/tier2-fares/THIEF', by: 'no entity: the wrapping token itself' });
+  assert.equal(r.links.find((l) => l.to === 'Vault audit (the other unwrap)')?.state, 'matched');
+});

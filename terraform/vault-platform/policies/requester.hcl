@@ -48,6 +48,16 @@ path "sys/leases/revoke/database/creds/tier3-payout/*" {
   capabilities = ["update"]
 }
 
+# A run that finds its approved handshake already collected by someone else
+# revokes every lease on that tier's path at once, the thief's included.
+# revoke-prefix needs sudo; only the two tiers that are ever held.
+path "sys/leases/revoke-prefix/database/creds/tier2-fares" {
+  capabilities = ["update", "sudo"]
+}
+path "sys/leases/revoke-prefix/database/creds/tier3-payout" {
+  capabilities = ["update", "sudo"]
+}
+
 path "auth/token/lookup-self" {
   capabilities = ["read"]
 }

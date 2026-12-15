@@ -43,6 +43,7 @@ that Vault has dropped the request and the run fails without a credential.
 | --- | --- |
 | A login answers `permission denied` | VM clock behind the Mac: `make clock-sync` |
 | The seat sign-in shows the wrong person | it was opened in another console session: sign in again, press the seat again |
+| A tier fails with INTERCEPTED | someone else collected the approved handshake first; the run already revoked every lease on that tier's path. The receipt names the other unwrap (`make receipt RUN=<id>`); find who held the token |
 | `make tier2` waits and then fails | nobody approved within 10 minutes: the run file says `expired`, the console shows the seats as too late; `make stage-reset CONFIRM=yes` |
 | `control group: invalid accessor` | the request expired |
 | The console has no Ask button | the runner is not running: `make runner-start` (`make runner-status`) |

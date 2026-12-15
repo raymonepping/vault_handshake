@@ -116,7 +116,7 @@ function pollRuns() {
 async function sweepKept() {
   for (const [run, people] of keptApprovals) {
     const r = readRun(run);
-    const finished = !r || ['issued', 'changed', 'done', 'failed'].includes(r.status);
+    const finished = !r || ['issued', 'changed', 'done', 'failed', 'expired', 'intercepted'].includes(r.status);
     for (const [person, k] of people) {
       if (!finished && Date.now() < k.until) continue;
       const a = await vault.call(k.token, 'POST', 'auth/token/revoke-self').catch(() => null);

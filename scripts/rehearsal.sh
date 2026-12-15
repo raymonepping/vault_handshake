@@ -56,6 +56,17 @@ wait_status() { # <tier> <status> <since>: prints the run id once it has the sta
 receipt_matched() { # <run>: every receipt link matched, through the console
   curl -sf --cacert "$VAULT_CACERT" -b "$jar" "$web/api/runs/$1/receipt" | jq -e '[.links[] | select(.state != "matched")] | length == 0'
 }
+names_other_unwrap() { # <run>: the receipt names the other unwrap. Right after the run
+  # rewrote its file the console reads it through the file share about 0.8 s
+  # late (404, measured), so ask for up to 5 s.
+  local _
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    curl -sf --cacert "$VAULT_CACERT" -b "$jar" "$web/api/runs/$1/receipt" |
+      jq -e '.interception.at and ([.links[] | select(.to == "Vault audit (the other unwrap)" and .state == "matched")] | length == 1)' >/dev/null && return 0
+    sleep 0.5
+  done
+  return 1
+}
 kept_lookup() { # <run> <person>: authorizations on the run's request, with the person's kept token
   jq -nc --arg a "$(field "$1" .accessor)" '{accessor: $a}' |
     vcurl "$(cat "$VHS_ROOT/.secrets/approvals/$1/$2")" -sf --cacert "$VAULT_CACERT" -H "X-Vault-Namespace: $ns" --data @- \
@@ -131,6 +142,23 @@ check "the run is done, approved by alice and bob" test "$(field "$r3" '.status 
 check "the payout account is replaced (PostgreSQL)" test "$(psqlq "select account from ops.payout_accounts")" = "XX00 LAB0 0000 0000 02"
 check "the kept approver tokens were revoked by the run" test ! -d "$VHS_ROOT/.secrets/approvals/$r3"
 check "every receipt link matched (console)" receipt_matched "$r3"
+
+echo "tier 2, intercepted"
+# Someone else collects Sam's approved handshake first (the R6c bearer
+# property; VHS_REHEARSE_INTERCEPTION makes the role do it, rehearsal only).
+# The run must notice, revoke every lease on the tier's path and say so.
+since=$(date +%s)
+VHS_REHEARSE_INTERCEPTION=1 ./scripts/tier.sh 2 >"$BUILD_DIR/rehearsal-intercepted.log" 2>&1 &
+ti=$!
+ri=$(wait_status 2 held "$since" || true)
+check "the request is held" test -n "$ri"
+check "Alice approves: quorum" approves alice "$ri" true
+wait "$ti" && rc=0 || rc=$?
+check "make tier2 fails loudly: INTERCEPTED" bash -c "test $rc != 0 && grep -q INTERCEPTED '$BUILD_DIR/rehearsal-intercepted.log'"
+check "the run file says intercepted" test "$(field "$ri" .status)" = intercepted
+check "the other credential is gone: no tier user alive (revoke-prefix)" test "$(ghosts)" = 0
+check "the fare did not change (13.75)" test "$(psqlq "select price_eur from ops.fares where route='HARBOUR-ISLAND'")" = 13.75
+check "the receipt names the other unwrap (console)" names_other_unwrap "$ri"
 
 echo "refusals"
 check "make refusals: R3, R4, R5, R6a, R6b, R6c, R7 as measured" ./scripts/ansible.sh refusals

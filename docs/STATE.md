@@ -569,3 +569,29 @@ selected. `e2e/tests/runner.spec.ts` covers it (Sam's hand forgotten first);
 - Fixed on the way: the event stream's keep-alive called `pushComment`,
   which h3 1.15 does not have: an uncaught `TypeError` every 15 s per open
   stream since prompt 07. It now pushes a `beat` event the page ignores.
+
+## Interception: loud and short-lived (2026-12-15)
+
+R6c stays (Vault leaves an approved wrapping token to possession), but a
+stolen one no longer goes unnoticed. If Sam's run, after an approved
+request, gets `wrapping token is not valid or does not exist`, someone else
+collected it: the role's rescue revokes every lease on the tier's path
+(`sys/leases/revoke-prefix/database/creds/tier2-fares` and `tier3-payout`,
+update and sudo, added to `hs-requester`), records `status: intercepted`
+and `at.intercepted`, and fails with INTERCEPTED. Any other unwrap error
+fails as before. The receipt finds the other unwrap in the audit log (the
+successful `sys/wrapping/unwrap` between the hold and the interception, by
+time; a bare wrapping token has no entity) and adds a link for it; the ghost
+credential's track ends on Intercepted.
+
+- Tested: `make rehearsal` "tier 2, intercepted" (7 checks; the role's
+  rehearsal-only `VHS_REHEARSE_INTERCEPTION=1` makes someone else collect
+  first, as R6c does): 44 of 44, twice. `make boundary` 71 (Sam allowed,
+  Alice refused on revoke-prefix). `ui/test/receipt.test.ts` covers the
+  receipt's choice of the other unwrap.
+- Measured: in a manual run the other unwrap was at 08:10:26.8 and the run
+  had revoked and recorded the interception by 08:10:27 (whole seconds).
+- Learned: right after Ansible rewrites a run file, the console reads it
+  through the file share about 0.8 s late (`/api/runs/<id>/receipt` 404,
+  then 200, measured every 200 ms). The page asks only after its own poll
+  saw the new status; the rehearsal check retries for up to 5 s.

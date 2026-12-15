@@ -48,7 +48,7 @@ const said = (d: { label: string; values: Record<string, number> }) => `${d.labe
           <text :x="L - 6" :y="y(v) + 4" text-anchor="end">{{ fmt(v) }}</text>
         </g>
       </g>
-      <g v-for="c in cols" :key="c.d.label" class="viz-col" tabindex="0" :aria-label="said(c.d)" @pointerenter="show(c.i)" @focus="show(c.i)" @blur="tip = null">
+      <g v-for="c in cols" :key="c.d.label" class="viz-col" role="img" tabindex="0" :aria-label="said(c.d)" @pointerenter="show(c.i)" @focus="show(c.i)" @blur="tip = null">
         <rect class="viz-hit" :x="L + band * c.i" :y="T" :width="band" :height="ph" />
         <template v-for="m in c.marks" :key="m.key">
           <path v-if="m.last" :d="roundTop(m.x, m.y0, cw, m.h, 4)" :fill="m.color" />

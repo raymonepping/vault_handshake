@@ -13,6 +13,6 @@ export async function receiptOf(id: string) {
   const change = await changeFor(run.run).catch(() => null);
   const r = buildReceipt(run, auditFor(run.lease_id), pgFor(run.username), change, column);
   // Only a complete receipt is kept: a link still missing may arrive later.
-  if (['done', 'failed'].includes(run.status) && r.links.every((l) => l.state === 'matched')) finished.set(id, r);
+  if (['done', 'failed', 'intercepted'].includes(run.status) && r.links.every((l) => l.state === 'matched')) finished.set(id, r);
   return r;
 }

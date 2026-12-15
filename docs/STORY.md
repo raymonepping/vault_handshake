@@ -61,8 +61,13 @@ same events in plain sentences.
 ## The one refusal that does not hold
 
 A handshake Vault has approved is a bearer secret until it is used: whoever
-holds it can collect the credential once (R6c). The lab keeps it inside Sam's
-Ansible run, and the console and the approvers only ever see its accessor.
+holds it can collect the credential once (R6c). That is the bearer property
+of every Vault token, Sam's own included, and stealing it takes the same
+access as stealing Sam's token. The lab keeps it inside Sam's Ansible run,
+and the console and the approvers only ever see its accessor. If someone
+else collects it first anyway, Sam's run notices at once, revokes every
+lease on that tier's path (the stolen credential with them), records the run
+as `intercepted`, and the receipt names the other unwrap.
 
 ## What it proves, and what it does not
 

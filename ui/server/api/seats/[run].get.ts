@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   }
   const members = Object.entries(story.people).filter(([, p]) => p.groups.includes(tier.approver_group!)).map(([k, p]) => ({ person: k, name: p.name }));
   let vaultSays: { status: number; approved: boolean | null; authorizations: string[]; said: string } = { status: 0, approved: null, authorizations: [], said: '' };
-  if (!['done', 'failed'].includes(run.status)) {
+  if (!['done', 'failed', 'intercepted'].includes(run.status)) {
     const a = await vault.call(consoleToken(), 'POST', 'sys/control-group/request', { accessor: run.accessor });
     vaultSays = {
       status: a.status,

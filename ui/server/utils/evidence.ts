@@ -16,7 +16,9 @@ export function auditFor(lease?: string): AuditEntry[] {
       continue;
     }
     for (const line of text.split('\n')) {
-      if (!line || !(line.includes('control-group/authorize') || (lease && line.includes(lease)))) continue;
+      // Approvals, every collect of a handshake (an interception is someone
+      // else's), and the run's own lease.
+      if (!line || !(line.includes('control-group/authorize') || line.includes('sys/wrapping/unwrap') || (lease && line.includes(lease)))) continue;
       try {
         const l = JSON.parse(line);
         if (l.type !== 'response' || l.error || l.request?.namespace?.path !== `${cfg.namespace}/`) continue;

@@ -113,11 +113,11 @@ make backup                   # Raft snapshots, a pg_dump, .secrets
 | --- | --- |
 | `make lint` | shellcheck, terraform fmt and validate, ansible-lint, node --check |
 | `make test-unit` | story-check, the console's parsers, redaction, receipt, sessions |
-| `make boundary` | 69 allow and deny checks for every token and person |
+| `make boundary` | 71 allow and deny checks for every token and person |
 | `make tf-plan-all` | every Terraform plan empty |
 | `make idempotency` | every Ansible phase, and the stage reset, `changed=0` the second time |
 | `make secret-scan` | no known secret value or secret shape in state, logs or `.build/` |
-| `make rehearsal` | the whole story without a browser, 37 checks |
+| `make rehearsal` | the whole story without a browser, an interception included, 44 checks |
 | `make verify` | all of the above, 68 checks |
 | `make test-ui` | Playwright through Keycloak's real pages, axe WCAG 2.1 AA |
 | `make probe` | re-measures `docs/capabilities.md` in a scratch namespace |
